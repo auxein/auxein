@@ -66,12 +66,83 @@ def test_an_array_is_shown_by_a_digest_of_all_its_values(backend: Backend):
     first, again, other = (label(x=backend.asarray(v)) for v in (values, values.copy(), changed))
     assert first == again != other and "shape=(5000,)" in first and backend.precision in first and len(first) < 120
     assert label(x=[backend.asarray(values)]) != label(x=[backend.asarray(changed)])
-    assert label(x=np.array([{"a": 1}, None], dtype=object)) == "fit(x=array([{'a': 1}, None], dtype=object))"  # bytes are pointers
 
 
-def test_a_tensor_that_numpy_cannot_hold_is_shown_by_its_repr():
+N, MIDDLE = 5000, 2500
+"""Large enough for numpy and torch to leave the middle out of a repr, which is where the value changes below."""
+
+
+def objects(value: float) -> Any:
+    array = np.empty(N, dtype=object)
+    array[:] = [{"v": 0.0}] * N
+    array[MIDDLE] = {"v": value}
+    return array
+
+
+def strings(value: float) -> Any:
+    if not hasattr(np.dtypes, "StringDType"):
+        pytest.skip("variable-width strings came with numpy 2")
+    return np.array(["a"] * MIDDLE + [f"a string too long to be stored inline {value}"] + ["a"] * MIDDLE, dtype=np.dtypes.StringDType())
+
+
+def records(value: float) -> Any:
+    array = np.zeros(N, dtype=np.dtype([("flag", "i1"), ("x", "f8")], align=True))
+    array["x"][MIDDLE] = value
+    return array
+
+
+def masked(value: float) -> Any:
+    return np.ma.array(np.zeros(N), mask=[i == MIDDLE and value > 1.5 for i in range(N)])
+
+
+@pytest.mark.parametrize("make", [objects, strings, records, masked])
+def test_arrays_whose_buffer_is_not_the_values_are_digested_whole(make: Any):
+    assert label(x=make(1.0)) == label(x=make(1.0)) != label(x=make(2.0))
+    assert "sha256=" in label(x=make(1.0))
+
+
+@pytest.mark.parametrize("kind", ["bfloat16", "coo", "csr", "csc", "quantized", "conjugate", "gradient", "scalar"])
+def test_tensors_in_dtypes_and_layouts_that_numpy_does_not_have_are_digested_whole(kind: str):
     torch = pytest.importorskip("torch")
-    assert "bfloat16" in label(x=torch.ones(2, dtype=torch.bfloat16))
+
+    def make(value: float) -> Any:
+        dense = torch.ones(N)
+        dense[MIDDLE] = value
+        return {
+            "bfloat16": lambda: dense.to(torch.bfloat16),
+            "coo": lambda: dense.to_sparse(),
+            "csr": lambda: dense.reshape(50, 100).to_sparse_csr(),
+            "csc": lambda: dense.reshape(50, 100).to_sparse_csc(),
+            "quantized": lambda: torch.quantize_per_tensor(dense, 0.1, 0, torch.qint8),
+            "conjugate": lambda: torch.complex(dense, dense).conj(),
+            "gradient": lambda: dense.requires_grad_(),
+            "scalar": lambda: torch.tensor(value, dtype=torch.bfloat16),
+        }[kind]()
+
+    assert label(x=make(1.0)) == label(x=make(1.0)) != label(x=make(2.0))
+    assert "sha256=" in label(x=make(1.0))
+
+
+def test_a_container_that_holds_itself_is_described_up_to_there():
+    """It is a valid argument, and following it for ever would stop the run from starting."""
+    items: list[Any] = []
+    items.append(items)
+    assert label(x=items) == "fit(x=[<cycle 1 up>])"
+    mapping: dict[str, Any] = {"k": 1}
+    mapping["me"] = mapping
+    assert label(x=mapping) == "fit(x={'k': 1, 'me': <cycle 1 up>})"
+    inner: list[Any] = []
+    inner.append((inner,))
+    assert label(x=(inner,)) == "fit(x=([(<cycle 2 up>,)],))"
+    held: list[Any] = []
+    bound = functools.partial(fit, held)
+    held.append(bound)
+    assert describe_callable(bound) == "fit([<cycle 2 up>])"
+    array = np.empty(1, dtype=object)
+    array[0] = array
+    assert "sha256=" in label(x=array)
+    shared = [1]
+    assert label(x=[shared, shared]) == "fit(x=[[1], [1]])"  # met twice, but not inside itself
 
 
 def test_no_label_holds_a_memory_address():
