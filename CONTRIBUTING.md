@@ -40,7 +40,8 @@ uv build                                                # the package builds
 uv run --group notebooks pytest --nbmake notebooks/     # the notebooks, if you touched them or the API they use
 ```
 
-CI also runs the tests on Python 3.11 to 3.14 and with the lowest direct dependencies (`uv sync --resolution lowest-direct`),
+CI also runs the tests on Python 3.11 to 3.14 and with the lowest direct dependencies (`uv sync --resolution lowest-direct`,
+then `uv run --no-sync pytest`: without `--no-sync`, `uv run` installs the newest versions again),
 and runs the quick benchmarks as a smoke test. A pull request is merged only when every job is green.
 
 If a change touches the numeric layer (spaces, strategies, operators, evaluators, aggregators, the backend, random streams,
