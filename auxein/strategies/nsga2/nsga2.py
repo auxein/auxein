@@ -118,8 +118,13 @@ class NSGA2(Generic[G]):
     codec and operators of your own) the structured GA's variation is used: `recombination` and `mutation` are then structured operators.
     The defaults are the textbook ones, so the algorithm is comparable with other implementations: population 100, offspring 100.
 
+    **How many objectives.** It is tested and benchmarked with two to five. The more there are, the more members of a population do
+    not dominate each other, so the fronts select less and the crowding distance, which rewards spread and not progress, selects
+    more: on DTLZ2 with 30,000 evaluations it reaches 96% of the hypervolume of the true front with four objectives and 92% with
+    five. More than five are accepted but untested: consider turning some of them into constraints, or a `Scalarised` strategy.
+
     **Limit.** The domination relation is an `(n, n)` boolean matrix over the pool (population plus offspring), so memory
-    grows with the square of the pool: fine to a few thousand members (about 50 MB for 4,000 members and 3 objectives).
+    grows with the square of the pool: fine to a few thousand members (about 50 MB for 4,000 members and 3 objectives, 80 MB with 5).
     Sorting and crowding run on the backend; the only Python loop is over the fronts.
 
     References:

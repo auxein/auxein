@@ -9,7 +9,6 @@ from typing import Any
 
 import matplotlib
 import numpy as np
-from pymoo.indicators.hv import HV
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -60,13 +59,6 @@ def igd_values(records: list[dict[str, Any]]) -> list[float]:
     return [r["final_igd_plus"] for r in records]
 
 
-def true_front_hypervolume(problem_name: str) -> float:
-    problem = make_mo_problem(problem_name)
-    value = HV(ref_point=problem.reference_point)(problem.pareto_front())
-    assert value is not None
-    return float(value)
-
-
 def resample(traces: list[list[list[float]]], grid: list[int]) -> np.ndarray:
     """The indicator of every run at every evaluation count of `grid` (a step function; NaN before the first checkpoint)."""
     out = np.empty((len(traces), len(grid)))
@@ -81,7 +73,7 @@ def resample(traces: list[list[list[float]]], grid: list[int]) -> np.ndarray:
 def convergence_plot(results: MOResults, problem: str, path: Path) -> None:
     cell = results.cell(problem)
     grid = sorted({e for records in cell.values() for r in records for e, _ in r["trace_hv"]})
-    best = true_front_hypervolume(problem)
+    best = make_mo_problem(problem).front_hypervolume()
     fig, ax = plt.subplots(figsize=(6.4, 4.2), dpi=110, facecolor="#fcfcfb")
     for algorithm, records in cell.items():
         values = resample([r["trace_hv"] for r in records], grid) / best
@@ -105,7 +97,8 @@ def convergence_plot(results: MOResults, problem: str, path: Path) -> None:
 
 def fronts_plot(results: MOResults, problem: str, path: Path) -> None:
     """The final non-dominated set of the first run (seed 0) of every algorithm, against the true front: one panel with all the
-    algorithms for two objectives, and one 3-D panel per algorithm for three (a projection of a surface onto a plane hides it)."""
+    algorithms for two objectives, one 3-D panel per algorithm for three (a projection of a surface onto a plane hides it), and one panel of parallel coordinates
+    per algorithm for more (a line is a point of the front, and its height at each tick the value of that objective)."""
     true_front = make_mo_problem(problem).pareto_front()
     cell = results.cell(problem)
     n_obj = true_front.shape[1]
@@ -132,6 +125,26 @@ def fronts_plot(results: MOResults, problem: str, path: Path) -> None:
         ax.set_title(f"{problem}: final fronts of the first run", color=INK, fontsize=10, loc="left")
         style_axes(ax)
         ax.legend(fontsize=8, frameon=False, labelcolor=INK, markerscale=2)
+    elif n_obj > 3:
+        fig, axes = plt.subplots(1, len(cell), figsize=(4.4 * len(cell), 3.8), dpi=110, facecolor="#fcfcfb", sharey=True, squeeze=False)
+        ticks = np.arange(1, n_obj + 1)
+        for ax, (algorithm, records) in zip(axes[0], cell.items(), strict=True):
+            front = np.array(records[0]["front"])
+            if len(front) > 200:  # more lines than that are a solid block
+                front = front[np.random.default_rng(0).choice(len(front), 200, replace=False)]
+            ax.fill_between(ticks, true_front.min(axis=0), true_front.max(axis=0), color=TRUE_FRONT, alpha=0.12, linewidth=0)
+            ax.plot(ticks, front.T, color=results.color(algorithm), alpha=0.25, linewidth=0.7)
+            ax.set_xticks(ticks, [f"f{i}" for i in ticks])
+            ax.set_ylim(0.0, limit.max())
+            ax.set_title(algorithm, color=INK, fontsize=10)
+            style_axes(ax)
+        fig.suptitle(
+            f"{problem}: final fronts of the first run (200 points each), and the range of the true front (grey)",
+            color=INK,
+            fontsize=10,
+            x=0.02,
+            ha="left",
+        )
     else:
         fig = plt.figure(figsize=(4.4 * len(cell), 4.4), dpi=110, facecolor="#fcfcfb")
         for position, (algorithm, records) in enumerate(cell.items(), start=1):
@@ -154,7 +167,7 @@ def fronts_plot(results: MOResults, problem: str, path: Path) -> None:
 
 
 def summary_table(results: MOResults, problem: str) -> str:
-    best = true_front_hypervolume(problem)
+    best = make_mo_problem(problem).front_hypervolume()
     header = [
         "Algorithm",
         "Final hypervolume, median [IQR]",
@@ -248,7 +261,9 @@ PROBLEM_TABLE = """| Problem | Objectives, variables | Front | Reference point f
 | zdt1 | 2, 30 in [0, 1] | convex, `f2 = 1 − √f1` | (1.1, 1.1) |
 | zdt2 | 2, 30 in [0, 1] | concave, `f2 = 1 − f1²` | (1.1, 1.1) |
 | zdt3 | 2, 30 in [0, 1] | five disconnected pieces of `f2 = 1 − √f1 − f1 sin(10π f1)` | (1.1 × 0.8518, 1.1 × 1) |
-| dtlz2 | 3, 12 in [0, 1] | the positive octant of the unit sphere | (1.1, 1.1, 1.1) |"""
+| dtlz2 | 3, 12 in [0, 1] | the positive octant of the unit sphere | (1.1, 1.1, 1.1) |
+| dtlz2-4 | 4, 13 in [0, 1] | the part of the unit sphere in R⁴ with no negative coordinate | 1.1 in every objective |
+| dtlz2-5 | 5, 14 in [0, 1] | the same in R⁵ | 1.1 in every objective |"""
 
 
 def methodology(results: MOResults) -> str:
@@ -264,11 +279,11 @@ def methodology(results: MOResults) -> str:
 - **Machine**: {cpu["model"]} ({cpu["logical_cpus"]} logical CPUs), {cpu["system"]}.
 - **Budget** (fitness evaluations per run, counted outside the algorithms by `MOCountingObjective`): {budgets}. The initial population counts and a partial generation is fine. Progress is always against evaluations.
 - **Runs and seeds**: {config["runs"]} runs per problem and algorithm; run k uses seed {config.get("base_seed", 0)} + k. The problems have no instances: runs differ by the seed of the algorithm alone.
-- **What is measured**: the **non-dominated set of everything a run has evaluated so far** (an archive kept by the harness, not the algorithm's population). The **hypervolume** of that set against a fixed reference point (1.1 times the nadir point of the true front, componentwise) is the main indicator (higher is better), and **IGD+** to a dense sample of the true front the secondary one (lower is better). Both are computed with pymoo's `HV` and `IGDPlus`. Hypervolume is also shown as a share of the hypervolume of the true front itself (the same dense sample), so that 100% is a perfect front (it can exceed it by a hair: the sample of the true front is finite, and a front of thousands of points covers slightly more). Traces are recorded at about 20 log-spaced evaluation counts per decade.
+- **What is measured**: the **non-dominated set of everything a run has evaluated so far** (an archive kept by the harness, not the algorithm's population). The **hypervolume** of that set against a fixed reference point (1.1 times the nadir point of the true front, componentwise) is the main indicator (higher is better), and **IGD+** to a dense sample of the true front the secondary one (lower is better). Both are computed with pymoo's `HV` and `IGDPlus`. Hypervolume is also shown as a share of the hypervolume of the true front itself (the same dense sample), so that 100% is a perfect front (it can exceed it by a hair: the sample of the true front is finite, and a front of thousands of points covers slightly more). With four and five objectives a sample of the front is too coarse for that, so its hypervolume is the exact one. Traces are recorded at about 20 log-spaced evaluation counts per decade.
 - **Statistics**: two-sided Mann-Whitney U on the final hypervolume of the reference (`{"`, `".join(results.references)}`) against every other algorithm, with Holm correction over the comparisons of each problem. A12 is the probability that a run of the reference ends with a *higher* hypervolume than a run of the other algorithm (ties count half). Effect size labels follow Vargha and Delaney (negligible below |A12 − 0.5| = 0.06, small below 0.14, medium below 0.21, large above). Significance level 0.05.
 - **Algorithms**:
 {algorithms}
-- **Differences from pymoo's NSGA-II that the parameters do not remove**: Auxein's simulated binary crossover is the *unbounded* form (children may leave the box and are clipped back by the bounds repair), pymoo's is the *bounded* form of Deb's code; pymoo eliminates duplicate offspring and Auxein does not; Auxein makes one child per pair of parents and pymoo two.
+- **Differences from pymoo's NSGA-II that the parameters do not remove**: Auxein's simulated binary crossover is the *unbounded* form (children may leave the box and are clipped back by the bounds repair), pymoo's is the *bounded* form of Deb's code; pymoo eliminates duplicate offspring and Auxein does not; Auxein makes one child per pair of parents and pymoo two; pymoo mutates a child with probability 0.9 (the default of its `PM`) and Auxein always (in both, each variable then with probability 1/d); members with equal crowding distances are ordered by age in Auxein and at random in pymoo.
 
 ### Problems
 

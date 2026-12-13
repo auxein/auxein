@@ -11,6 +11,9 @@
   items that both parents have. `vector_set_mutations()` gives the mix, to reweight or extend.
 - A structured mutation may have `applies(genome, ctx)`, which says whether it can change a genome; a mix of operators then
   chooses among those that can. Operators without it behave as before.
+- **`NSGA2` is tested and benchmarked with four and five objectives**, on DTLZ2 against pymoo's NSGA-II and random search
+  (`benchmarks/reports/nsga2-0.4.0-dev/`): it is not worse than pymoo's and far better than random search. The algorithm is
+  unchanged. Its docstring and design doc §15 say what to expect as the objectives grow.
 - Fixed: **`PolynomialMutation` (the default of `NSGA2`) made NaN genes in a dimension whose bounds are the same number in the
   run's precision**, such as `[1, 1 + 1e-8]` in float32: it divided by the width, and the evaluations of those children
   failed. Such a gene is now left as it is; in every other dimension the operator is unchanged.
