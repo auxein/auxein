@@ -13,16 +13,38 @@ import numpy as np
 from auxein.backend import is_array
 from auxein.backend.devices import import_torch
 
-_ADDRESS = re.compile(r" at 0x[0-9a-fA-F]+")
+_TOKEN = re.compile(
+    r"""(?<!\w)[bBrRuU]?(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")"""  # a quoted string; not the apostrophe of "a user's"
+    r"""|(?P<address>\ at\ 0x[0-9a-fA-F]+\b)|->|[<>]""",
+    re.DOTALL,
+)
 
 
 def _name_of(function: object) -> str:
     return str(getattr(function, "__qualname__", type(function).__name__))
 
 
+def _without_addresses(text: str) -> str:
+    """The text of a repr without memory addresses, also those inside another repr.
+
+    Only what Python writes as an address is one: ` at 0x...` between angle brackets, `<Model object at 0x7f...>`, and not in
+    quotes. Anywhere else it is a parameter (a path, a name), and without it two different objects would look the same."""
+    kept: list[str] = []
+    depth = end = 0
+    for token in _TOKEN.finditer(text):
+        if token[0] == "<":
+            depth += 1
+        elif token[0] == ">":
+            depth = max(depth - 1, 0)
+        elif token["address"] and depth:
+            kept.append(text[end : token.start()])
+            end = token.end()
+    return "".join(kept) + text[end:]
+
+
 def _repr(value: object) -> str:
     """The repr without memory addresses, which are in the default repr of objects and functions, also inside another repr."""
-    return repr(value) if isinstance(value, (str, bytes, bytearray)) else _ADDRESS.sub("", repr(value))
+    return repr(value) if isinstance(value, (str, bytes, bytearray)) else _without_addresses(repr(value))
 
 
 def _described(instance: object) -> str | None:
@@ -38,7 +60,7 @@ def _described(instance: object) -> str | None:
         else:
             said = describe()
         if said is not None:
-            return _ADDRESS.sub("", str(said))
+            return _without_addresses(str(said))
     return _repr(instance) if type(instance).__repr__ is not object.__repr__ else None
 
 

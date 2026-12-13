@@ -1,7 +1,10 @@
 """How user callables are described: everything visible that changes the values, nothing that changes between processes."""
 
+import collections
+import dataclasses
 import functools
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -169,6 +172,50 @@ def test_no_label_holds_a_memory_address():
         assert "0x" not in labelled and labelled
     assert label(m=Model()) == label(m=Model())
     assert describe_callable(Model().predict) == "Model.predict"
+
+
+@dataclasses.dataclass
+class Source:
+    path: str
+
+    def __call__(self, x: Any) -> Any:
+        return x
+
+
+class Unquoted(Source):
+    def __repr__(self) -> str:
+        return f"Unquoted({self.path})"
+
+
+class Describing(Source):
+    def describe(self) -> str:
+        return f"Describing({self.path!r})"
+
+
+@pytest.mark.parametrize("text", ["data at 0x{}", "<data at 0x{}>", "it's <data at 0x{}>", '"it\'s" <data at 0x{}>', "\\' <\n at 0x{}>"])
+@pytest.mark.parametrize("make", [str, Path, Source, Describing, re.compile, lambda t: collections.deque([t]), lambda t: {t: [t]}])
+def test_text_that_looks_like_an_address_is_kept_in_quotes(make: Any, text: str):
+    """A path or a name is a parameter: without a part of it, a run would resume with other data."""
+    first, other = (make(text.format(n)) for n in (10, 20))
+    assert label(x=first) == label(x=make(text.format(10))) != label(x=other)
+    if callable(first):
+        assert describe_callable(first) != describe_callable(other)
+
+
+def test_text_that_looks_like_an_address_is_kept_outside_angle_brackets():
+    assert describe_callable(Unquoted("data at 0x10")) == "Unquoted(data at 0x10)"
+
+
+def test_an_address_next_to_quoted_text_is_removed():
+    nested = label(h=Holder([Model(), "a at 0x10", lambda x: x, "it's", Model()]))
+    assert nested.count("0x") == 1 and "'a at 0x10'" in nested
+    assert nested == label(h=Holder([Model(), "a at 0x10", lambda x: x, "it's", Model()]))
+
+    class Apostrophe(Model):
+        def __repr__(self) -> str:
+            return f"a user's {object.__repr__(self)}, isn't it"
+
+    assert "0x" not in label(x=Apostrophe())
 
 
 def test_a_describe_that_is_something_else_is_ignored():
