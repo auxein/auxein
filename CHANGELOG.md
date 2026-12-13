@@ -20,6 +20,18 @@
   labelled `Weighted.total` for any weight. The label now starts with the object's `describe()` or its class's `__repr__`
   (design doc §6.5); the methods of objects with neither keep their labels. A run recorded before with such a source has a
   different description now, so resuming it is refused with a `ConfigurationMismatchError` that shows both labels.
+- Fixed: **a changed parameter of a fitness function resumed silently** (#76). `FunctionEvaluator` and `VectorisedEvaluator`
+  described the function by its name alone, and a `functools.partial` as just `partial`. The description now has the arguments
+  of a partial, and the `describe()` or `__repr__` of a callable object or of the object of a method (design doc §5.3), so
+  such a resume is refused. **A run recorded before with one of these cannot be resumed** (a `ConfigurationMismatchError` shows
+  both descriptions); with a plain function nothing changes.
+- Fixed: **a run of a `GymnasiumEnvironment` built from a factory function could not be resumed from another process**: its
+  description held the function's memory address. And a `StepEnvironment` described a `functools.partial` as just `partial`,
+  so a changed parameter of the world resumed silently. Both now describe the factory like a fitness function. Runs recorded
+  with a factory function in the first or a partial in the second cannot be resumed with this version; an environment id, and
+  a plain function or a class in a `StepEnvironment`, keep their descriptions.
+- The descriptions of fitness functions, aggregator sources and repairs are the same in every process: no memory addresses, and
+  sets in order. An array bound by a partial is shown by a digest of all its values, not by a shortened repr.
 
 ## 0.3.3 (2026-10-17)
 

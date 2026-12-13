@@ -9,6 +9,7 @@ from auxein.backend import Array
 from auxein.core import Batch, EvalContext, EvaluationBatch, evaluations_from_batch_return
 from auxein.evaluators.failures import failures_of
 from auxein.random import RandomStream
+from auxein.spaces.describe import describe_callable
 
 
 class VectorisedEvaluator:
@@ -33,6 +34,11 @@ class VectorisedEvaluator:
     operation. Under steady-state delivery the driver hands over one candidate at a time, which works but defeats the
     purpose of vectorising; the driver warns once per run when that happens. Prefer generation delivery here.
 
+    **Resuming.** `resume` refuses a run whose function changed, as far as its description shows (design doc §10.4): its name,
+    the arguments bound by a `functools.partial` (arrays by a digest of their values), and for an object, or a method of one,
+    what its `describe()` or `__repr__` says. The code, the variables of a lambda or a closure, globals, and the state of an
+    object with neither are **not** compared: pass weights and data in one of the ways that show.
+
     With `uses_rng=True`, `fn` receives **one stream per batch**, derived from the id of the batch's first candidate
     (`ctx.batch_rng_for`). That is deterministic because the composition of a batch is, and it is the documented
     exception to the per-candidate evaluation streams of design doc §8: a vectorised function draws its randomness for
@@ -51,8 +57,7 @@ class VectorisedEvaluator:
         self._uses_rng = uses_rng
 
     def __repr__(self) -> str:
-        name = getattr(self._fn, "__qualname__", type(self._fn).__name__)
-        return f"VectorisedEvaluator(fn={name}, uses_rng={self._uses_rng})"
+        return f"VectorisedEvaluator(fn={describe_callable(self._fn)}, uses_rng={self._uses_rng})"
 
     async def evaluate(self, batch: Batch[Array], ctx: EvalContext[Array]) -> EvaluationBatch[Array]:
         genomes = batch.as_array()

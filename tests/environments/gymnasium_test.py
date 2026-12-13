@@ -3,6 +3,7 @@
 import importlib
 import pickle
 import shutil
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -66,6 +67,15 @@ class Recorder:
             self.first.append(np.array(observation, dtype=float))
             self.fresh = False
         return 0
+
+
+def test_the_environment_is_described_by_its_id_or_by_its_factory_with_the_parameters():
+    # the description is compared on resume, in another process: a memory address in it would refuse every such resume
+    suffix = ", max_steps=5, info=[], last_info=[])"
+    assert repr(GymnasiumEnvironment(make_walk, max_steps=5)) == f"GymnasiumEnvironment(env=make_walk{suffix}"
+    assert repr(GymnasiumEnvironment(partial(make_walk, length=3), max_steps=5)) == f"GymnasiumEnvironment(env=make_walk(length=3){suffix}"
+    by_id = GymnasiumEnvironment("CartPole-v1", max_steps=5, make_kwargs={"render_mode": None})
+    assert repr(by_id) == f"GymnasiumEnvironment(env=make('CartPole-v1', render_mode=None){suffix}"
 
 
 SCENARIOS = ScenarioSet.from_params([{}, {}, {}], seed=11)

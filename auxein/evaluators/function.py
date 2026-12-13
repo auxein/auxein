@@ -10,6 +10,7 @@ from auxein.core import Batch, Candidate, EvalContext, Evaluation, EvaluationBat
 from auxein.core._typing import G
 from auxein.evaluators.failures import await_with_timeout, failure_of
 from auxein.random import RandomStream
+from auxein.spaces.describe import describe_callable
 
 
 class FunctionEvaluator(Generic[G]):
@@ -39,6 +40,11 @@ class FunctionEvaluator(Generic[G]):
     **Timeouts** (`ctx.timeout`): an `async def` is cancelled; a function in a worker process is killed with its worker; a
     function in a thread is abandoned (its result is dropped and the thread runs on in the background).
 
+    **Resuming.** `resume` refuses a run whose function changed, as far as its description shows (design doc §10.4): its name,
+    the arguments bound by a `functools.partial` (arrays by a digest of their values), and for an object, or a method of one,
+    what its `describe()` or `__repr__` says. The code, the variables of a lambda or a closure, globals, and the state of an
+    object with neither are **not** compared: pass weights and data in one of the ways that show.
+
     What the function returns is turned into an `Evaluation` here, in the driver's process and in ask order, so that
     validation errors look the same with every executor and always name the first bad candidate.
     """
@@ -53,8 +59,7 @@ class FunctionEvaluator(Generic[G]):
         self._is_async = inspect.iscoroutinefunction(fn)
 
     def __repr__(self) -> str:
-        name = getattr(self._fn, "__qualname__", type(self._fn).__name__)
-        return f"FunctionEvaluator(fn={name}, uses_rng={self._uses_rng})"
+        return f"FunctionEvaluator(fn={describe_callable(self._fn)}, uses_rng={self._uses_rng})"
 
     async def evaluate(self, batch: Batch[G], ctx: EvalContext[G]) -> EvaluationBatch[G]:
         if self._is_async and ctx.executor.kind == "process":
