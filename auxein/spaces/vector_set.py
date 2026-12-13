@@ -45,12 +45,18 @@ class VectorSet:
     canonical order (lexicographic, by the first coordinate, then the second...) and `-0.0` is stored as `0.0`: two sets with
     the same items are equal, hash alike and encode to the same bytes, however they were built. An item can appear twice.
 
-    The matrix is backed by an immutable buffer, so it cannot be made writable again.
+    What the set holds is its bytes, its shape and its dtype. `vectors` is a new view of those bytes at each access: the values
+    are in an immutable buffer, which cannot be made writable, and numpy lets a caller assign the `shape`, `dtype` or `strides`
+    of an array even then, which changes the caller's view and not the set (nor the hash, made once). Keep the view in a
+    variable in a tight loop.
     """
 
-    __slots__ = ("_hash", "vectors")
+    __slots__ = ("_data", "_dtype", "_hash", "_shape")
 
-    vectors: Matrix
+    _data: bytes
+    _dtype: np.dtype[Any]
+    _hash: int
+    _shape: tuple[int, int]
 
     def __init__(self, vectors: Array) -> None:
         host = _HOST.to_numpy(vectors)
@@ -62,9 +68,16 @@ class VectorSet:
             raise ValueError("the vectors of a VectorSet must be finite")
         host = host + host.dtype.type(0)  # -0.0 becomes 0.0: equal numbers, equal bytes
         host = host[_canonical_order(host)]
-        frozen: Matrix = np.ndarray(host.shape, host.dtype, buffer=host.tobytes())  # over bytes, which nothing can write to
-        object.__setattr__(self, "vectors", frozen)
-        object.__setattr__(self, "_hash", hash((frozen.dtype.str, frozen.shape, host.tobytes())))
+        data, shape = host.tobytes(), (int(host.shape[0]), int(host.shape[1]))
+        object.__setattr__(self, "_data", data)
+        object.__setattr__(self, "_dtype", host.dtype)
+        object.__setattr__(self, "_shape", shape)
+        object.__setattr__(self, "_hash", hash((host.dtype.str, shape, data)))
+
+    @property
+    def vectors(self) -> Matrix:
+        """The items, one per row: a read-only `(k, d)` matrix, a new view of the same memory at each access."""
+        return np.ndarray(self._shape, self._dtype, buffer=self._data)
 
     def __setattr__(self, name: str, value: object) -> None:
         raise AttributeError("a VectorSet is immutable: build a new one")
@@ -78,23 +91,23 @@ class VectorSet:
     @property
     def dim(self) -> int:
         """The dimension of the items."""
-        return int(self.vectors.shape[1])
+        return self._shape[1]
 
     def __len__(self) -> int:
         """How many items the set has."""
-        return int(self.vectors.shape[0])
+        return self._shape[0]
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, VectorSet):
             return NotImplemented
-        mine, theirs = self.vectors, other.vectors
-        return mine.dtype == theirs.dtype and mine.shape == theirs.shape and bool((mine == theirs).all())
+        # finite values without -0.0 in one order: the sets are equal exactly when their bytes are
+        return self._dtype == other._dtype and self._shape == other._shape and self._data == other._data
 
     def __hash__(self) -> int:
-        return cast("int", self._hash)  # type: ignore[attr-defined]  # a slot set in __init__ with object.__setattr__
+        return self._hash
 
     def __repr__(self) -> str:
-        return f"VectorSet({len(self)} items of dimension {self.dim}, {self.vectors.dtype})"
+        return f"VectorSet({len(self)} items of dimension {self.dim}, {self._dtype})"
 
 
 class VectorSetCodec:

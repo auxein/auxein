@@ -62,6 +62,20 @@ def test_a_set_is_immutable_and_does_not_share_memory_with_what_it_was_made_of()
         del genome.vectors
 
 
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")  # numpy deprecates these assignments, and still allows them
+@pytest.mark.parametrize(("attribute", "value"), [("shape", (2, 2)), ("dtype", np.int64), ("strides", (0, 0))])
+def test_changing_the_metadata_of_the_matrix_does_not_change_the_set(attribute, value):
+    """A read-only array still lets its shape, dtype and strides be assigned: that must only reach the caller's own view."""
+    codec = VectorSetSpace(Box(-9.0, 9.0, dim=4), 1, 4).codec
+    rows = np.arange(4.0).reshape(1, 4)
+    genome, same = VectorSet(rows), VectorSet(rows)
+    before, encoded = hash(genome), canonical_json(codec.encode(genome))
+    setattr(genome.vectors, attribute, value)
+    assert genome == same and hash(genome) == before == hash(same) and len({genome, same}) == 1
+    assert len(genome) == 1 and genome.dim == 4 and genome.vectors.dtype == np.float64 and genome.vectors.tolist() == rows.tolist()
+    assert canonical_json(codec.encode(genome)) == encoded and pickle.loads(pickle.dumps(genome)) == same
+
+
 def test_a_set_pickles_to_an_equal_immutable_set():
     genome = VectorSet(np.random.default_rng(1).normal(size=(3, 2)).astype(np.float32))
     copy = pickle.loads(pickle.dumps(genome))

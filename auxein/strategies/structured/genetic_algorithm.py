@@ -267,8 +267,11 @@ class StructuredGeneticAlgorithm(Generic[G]):
     def _applicable(
         options: list[tuple[StructuredMutation[G], float]], genome: G, ctx: VariationContext[G]
     ) -> list[tuple[StructuredMutation[G], float]]:
-        """The operators that can change this genome, or all of them when none can (the one picked then returns it unchanged)."""
-        if len(options) == 1:
+        """The operators that can change this genome, or all of them when none can (the one picked then returns it unchanged).
+
+        A mix in which no operator has `applies` is returned as it is, entries of probability 0 included: `_pick_mutation` makes
+        no draw for a single option, so dropping one could shift every later draw, and a recorded run would not replay."""
+        if len(options) == 1 or not any(hasattr(operator, "applies") for operator, _ in options):
             return options
         usable = [(m, w) for m, w in options if w > 0 and (not hasattr(m, "applies") or cast("Any", m).applies(genome, ctx))]
         return usable if usable else options

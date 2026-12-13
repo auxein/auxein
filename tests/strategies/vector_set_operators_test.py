@@ -107,6 +107,14 @@ def test_perturb_moves_about_two_items_whatever_the_size_of_the_set():
     assert min(moved) == 1 and 1.8 < np.mean(moved) < 2.2  # one for certain, and each of the others with probability 1/40
 
 
+def test_perturb_leaves_a_dimension_whose_bounds_coincide_in_the_precision_alone(backend: Backend):
+    space = VectorSetSpace(Box([1.0, -1.0], [1.0 + 1e-8, 1.0]), 1, 4)  # the first range holds one float32 number
+    rng, ctx = stream(backend), context(space)
+    for genome in space.sample_genomes(20, rng, backend):
+        child = VectorSetPerturb().mutate(genome, rng, ctx)
+        assert space.contains(child) and child != genome
+
+
 def test_split_is_symmetric_and_merge_takes_the_closest_pair_relative_to_the_box():
     rng, ctx = stream(Backend()), context(SPACE)
     genome = VectorSet(np.array([[0.1, 50.0]]))
@@ -251,6 +259,28 @@ def test_operators_without_applies_are_always_candidates(backend: Backend):
     strategy = bind(auxein.NSGA2(30, 30, mutation=[(Nothing(), 1.0), (VectorSetPerturb(), 1.0)]), backend)
     tell(strategy, strategy.ask(30))
     assert {c.origin.split("+")[-1] for c in strategy.ask(30).candidates} == {"nothing", "perturb"}
+
+
+def test_a_mix_without_the_hook_makes_one_draw_per_child_even_with_a_zero_probability(backend: Backend):
+    """Such a mix must draw what it drew before the hook existed, or the recordings made then would not replay. A mix of the
+    same operator twice makes one draw per child and always picks it, so it gives the children to expect."""
+
+    class Plain:
+        name = "plain"
+
+        def mutate(self, genome, rng, ctx):
+            return VectorSetPerturb().mutate(genome, rng, ctx)
+
+    class Never(Plain):
+        name = "never"
+
+    def children(mutation: Any) -> list[tuple[VectorSet, str]]:
+        strategy = bind(auxein.NSGA2(10, 10, mutation=mutation), backend)
+        tell(strategy, strategy.ask(10))
+        return [(c.genome, c.origin) for c in strategy.ask(10).candidates]
+
+    expected = children([(Plain(), 0.5), (Plain(), 0.5)])
+    assert children([(Never(), 0.0), (Plain(), 1.0)]) == expected == children([(Plain(), 1.0), (Never(), 0.0)])
 
 
 def test_the_operator_of_the_documentation_works():

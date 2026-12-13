@@ -11,6 +11,9 @@
   items that both parents have. `vector_set_mutations()` gives the mix, to reweight or extend.
 - A structured mutation may have `applies(genome, ctx)`, which says whether it can change a genome; a mix of operators then
   chooses among those that can. Operators without it behave as before.
+- Fixed: **`PolynomialMutation` (the default of `NSGA2`) made NaN genes in a dimension whose bounds are the same number in the
+  run's precision**, such as `[1, 1 + 1e-8]` in float32: it divided by the width, and the evaluations of those children
+  failed. Such a gene is now left as it is; in every other dimension the operator is unchanged.
 
 ## 0.3.3 (2026-10-17)
 

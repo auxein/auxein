@@ -110,6 +110,9 @@ class PolynomialMutation:
     the moves are: the larger, the smaller the moves. Each gene mutates with probability `probability`, by default `1/d` for
     the `d` real genes of the space.
 
+    A gene whose bounds are the same number in the run's precision (`[1, 1 + 1e-8]` in float32) has nowhere to go and is left
+    as it is.
+
     It needs the bounds, which a mutation protocol call does not carry (it gets the width only), so the strategy binds them
     with `bounded(lower, upper)`, which returns a copy: an operator object is never changed, and can be shared.
 
@@ -151,6 +154,8 @@ class PolynomialMutation:
         xp = backend.xp
         lower, upper = self._lower, self._upper
         span = upper - lower
+        movable = span > 0
+        span = xp.where(movable, span, xp.ones_like(span))  # no division by zero where the bounds coincide
         count, dim = int(genomes.shape[0]), int(genomes.shape[1])
         to_lower = xp.clip((genomes - lower) / span, 0.0, 1.0)  # the share of the box below the gene
         to_upper = xp.clip((upper - genomes) / span, 0.0, 1.0)
@@ -166,7 +171,7 @@ class PolynomialMutation:
         step = xp.where(down, xp.pow(value, power) - 1.0, 1.0 - xp.pow(value, power))
         moved = xp.minimum(xp.maximum(genomes + step * span, lower), upper)
         probability = 1.0 / dim if self.probability is None else self.probability
-        mutated = rng.uniform((count, dim)) < probability
+        mutated = (rng.uniform((count, dim)) < probability) & movable
         return xp.where(mutated, moved, genomes), None
 
 
