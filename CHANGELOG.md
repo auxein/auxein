@@ -32,6 +32,11 @@
   a plain function or a class in a `StepEnvironment`, keep their descriptions.
 - The descriptions of fitness functions, aggregator sources and repairs are the same in every process: no memory addresses, and
   sets in order. An array bound by a partial is shown by a digest of all its values, not by a shortened repr.
+- Fixed: with numpy 1.26 a numpy function was described differently from numpy 2, both as a fitness function (`ufunc`, whichever
+  it was) and as an aggregator source (`<ufunc 'absolute'>`): a changed function resumed silently, or an upgrade of numpy
+  stopped a resume. It is now its name (`absolute`) with both. A run recorded with one on numpy 1.26 cannot be resumed with this version.
+- The CI job for the lowest versions of the dependencies tested the newest ones, because `uv run` had installed them again. It
+  now tests the lowest, and the whole suite passes with them.
 
 ## 0.3.3 (2026-10-17)
 

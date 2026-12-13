@@ -27,7 +27,8 @@ jobs:
         with:
           python-version: "3.11"
       - run: uv sync --resolution lowest-direct
-      - run: uv run pytest
+      # without --no-sync, `uv run` resolves again, to the newest versions, and tests those
+      - run: uv run --no-sync pytest
 
   lint:
     runs-on: ubuntu-latest

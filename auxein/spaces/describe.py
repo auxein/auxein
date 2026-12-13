@@ -21,6 +21,8 @@ _TOKEN = re.compile(
 
 
 def _name_of(function: object) -> str:
+    if isinstance(function, np.ufunc):  # before numpy 2 a ufunc has no `__qualname__`
+        return function.__name__
     return str(getattr(function, "__qualname__", type(function).__name__))
 
 
@@ -161,7 +163,7 @@ def _callable(source: Callable[..., object], path: _Path) -> str:
         owner = _described(source.__self__)
         if owner is not None:
             return f"{owner}.{source.__name__}"
-    if inspect.isroutine(source) or hasattr(source, "__qualname__"):
+    if inspect.isroutine(source) or isinstance(source, np.ufunc) or hasattr(source, "__qualname__"):
         return _name_of(source)
     return _described(source) or _name_of(source)
 
