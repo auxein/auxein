@@ -47,7 +47,11 @@ class VariationContext(Generic[G]):
 
 
 class StructuredMutation(Protocol[G]):
-    """Changes one genome."""
+    """Changes one genome.
+
+    An operator may also have `applies(genome, ctx) -> bool`, which says whether it can change this genome: deleting an item
+    cannot at the minimum length. A strategy that mixes several operators chooses among those that apply, by their
+    probabilities, so that the origin of a child names an operation that happened. An operator without it always applies."""
 
     @property
     def name(self) -> str: ...

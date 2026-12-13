@@ -14,6 +14,15 @@ from auxein.strategies.structured.variation import (
     call_operator,
     operator_key,
 )
+from auxein.strategies.structured.vector_set import (
+    VectorSetCrossover,
+    VectorSetDelete,
+    VectorSetInsert,
+    VectorSetMerge,
+    VectorSetPerturb,
+    VectorSetSplit,
+    vector_set_mutations,
+)
 
 __all__ = [
     "ExternalMutation",
@@ -27,6 +36,13 @@ __all__ = [
     "StructuredMutation",
     "StructuredRecombination",
     "VariationContext",
+    "VectorSetCrossover",
+    "VectorSetDelete",
+    "VectorSetInsert",
+    "VectorSetMerge",
+    "VectorSetPerturb",
+    "VectorSetSplit",
     "call_operator",
     "operator_key",
+    "vector_set_mutations",
 ]

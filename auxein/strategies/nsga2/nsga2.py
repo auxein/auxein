@@ -114,8 +114,8 @@ class NSGA2(Generic[G]):
     **Spaces and operators.** On a `Box`, children are made by `SimulatedBinaryCrossover` (η = 15; probability 0.9 per pair)
     and `PolynomialMutation` (η = 20, probability 1/d per gene), then clipped to the bounds. On a `MixedSpace` the real genes
     get the same operators and the discrete genes the type-aware ones of the numeric GA (`integer_mutation`, `binary_mutation`,
-    `categorical_mutation`, discrete recombination). On a `SequenceSpace` (or any space with a codec and operators of
-    your own) the structured GA's variation is used: `recombination` and `mutation` are then structured operators.
+    `categorical_mutation`, discrete recombination). On a `SequenceSpace` or a `VectorSetSpace` (or any space with a
+    codec and operators of your own) the structured GA's variation is used: `recombination` and `mutation` are then structured operators.
     The defaults are the textbook ones, so the algorithm is comparable with other implementations: population 100, offspring 100.
 
     **Limit.** The domination relation is an `(n, n)` boolean matrix over the pool (population plus offspring), so memory

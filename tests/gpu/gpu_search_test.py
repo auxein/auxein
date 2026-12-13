@@ -7,8 +7,9 @@ import numpy as np
 
 import auxein
 from auxein.backend import Backend
+from auxein.spaces import VectorSet
 from auxein.strategies.structured import ExternalMutation, OperatorNotRecordedWarning, SequenceMutation
-from tests.support import sequences
+from tests.support import mixture, sequences
 from tests.support.fixtures import assert_on_backend
 
 
@@ -99,3 +100,14 @@ def test_the_structured_genetic_algorithm_ranks_and_selects_on_the_device(float3
             batch_size=12,
         )
     assert result.best is not None and result.best.objectives["distance"] < 10
+
+
+def test_vector_sets_are_made_with_draws_from_the_device_and_live_on_the_host(float32_backend: Backend):
+    """The genomes are numpy matrices, while the draws, the polynomial mutation and the sorting are device work."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", auxein.RecordingDisabledWarning)
+        result = mixture.solve(auxein.NSGA2(40, 40), 0, 1200, float32_backend)
+    genomes = [e.candidate.genome for e in result.pareto_front]
+    assert len(genomes) > 5 and all(isinstance(g, VectorSet) and mixture.SPACE.contains(g) for g in genomes)
+    assert all(isinstance(g.vectors, np.ndarray) and g.vectors.dtype == np.float32 for g in genomes)
+    assert min(e.objectives["spread"] for e in result.pareto_front) < 0.8

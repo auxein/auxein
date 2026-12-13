@@ -15,7 +15,7 @@ import auxein
 from auxein.backend import backend_of
 from auxein.strategies.ga import GeneticAlgorithm
 from auxein.strategies.structured import ExternalMutation, SequenceMutation
-from tests.support import mixed, multiobjective, pointmass, sequences, team
+from tests.support import mixed, mixture, multiobjective, pointmass, sequences, team
 from tests.support.pointmass import PointMassEnvironment
 from tests.support.sequences import FakeLLM
 
@@ -121,6 +121,9 @@ def settings(config: dict[str, Any]) -> dict[str, Any]:
     elif config.get("evaluator") == "biobjective":
         evaluator = auxein.FunctionEvaluator(logged_zdt1)
         problem = {"space": multiobjective.ZDT_SPACE, "objectives": [multiobjective.F1, multiobjective.F2]}
+    elif config.get("evaluator") == "mixture":
+        evaluator = auxein.FunctionEvaluator(mixture.LoggedMixture(0))
+        problem = {"space": mixture.SPACE, "objectives": list(mixture.OBJECTIVES)}
     elif config.get("evaluator") == "mixed":
         evaluator = auxein.FunctionEvaluator(logged_mixed)
         problem = {"space": mixed.SPACE, "objectives": [auxein.Objective("value")], "constraints": ["too_big"]}

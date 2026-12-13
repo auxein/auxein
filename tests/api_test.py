@@ -47,6 +47,7 @@ EXPECTED = {
     "Status",
     "StopRun",
     "StructuredGeneticAlgorithm",
+    "VectorSetSpace",
     "VectorisedEvaluator",
     "WeightedSum",
     "__version__",
@@ -79,7 +80,7 @@ def test_every_exported_name_is_the_object_of_its_subpackage():
         (driver, ["Budget", "Progress", "RecordingDisabledWarning", "RunResult", "StopRun", "arun", "run"]),
         (evaluators, ["FunctionEvaluator", "VectorisedEvaluator"]),
         (recording, ["open_run"]),
-        (spaces, ["Box", "MixedSpace", "Real", "Integer", "Binary", "Categorical", "IntegerSpace", "BinarySpace"]),
+        (spaces, ["Box", "MixedSpace", "Real", "Integer", "Binary", "Categorical", "IntegerSpace", "BinarySpace", "VectorSetSpace"]),
         (strategies, ["GeneticAlgorithm", "NSGA2", "RandomSearch"]),
     ):
         for name in names:
@@ -128,8 +129,9 @@ def test_the_notebooks_directory_holds_exactly_the_four_introductory_notebooks()
 
 def snippets() -> list[str]:
     blocks = re.findall(r"```python\n(.*?)```", (ROOT / "README.md").read_text(), flags=re.S)
-    assert len(blocks) == 3, (
-        "the README has three Python snippets: the quickstart, and 'Watching a run' and 'Looking back at a run', which continue it"
+    assert len(blocks) == 4, (
+        "the README has four Python snippets: the quickstart, 'Watching a run' and 'Looking back at a run', which continue it, "
+        "and 'Evolving a set of vectors', which stands alone"
     )
     return blocks
 
@@ -171,7 +173,7 @@ def test_the_readme_quickstart_records_a_run_when_run_dir_is_uncommented(
 
 
 def test_the_readme_watching_example_continues_the_quickstart_and_prints_progress(capsys: pytest.CaptureFixture[str]):
-    first, second, _ = snippets()
+    first, second, _, _ = snippets()
     namespace: dict[str, object] = {"__name__": "__main__"}
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", auxein.RecordingDisabledWarning)
@@ -186,7 +188,7 @@ def test_the_readme_watching_example_continues_the_quickstart_and_prints_progres
 def test_the_readme_looking_back_example_reads_the_recorded_quickstart(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ):
-    first, _, third = snippets()
+    first, _, third, _ = snippets()
     monkeypatch.chdir(tmp_path)
     namespace: dict[str, object] = {"__name__": "__main__"}
     exec(compile(first.replace('# run_dir="runs/rastrigin"', 'run_dir="runs/rastrigin"'), "README.md", "exec"), namespace)
@@ -197,6 +199,12 @@ def test_the_readme_looking_back_example_reads_the_recorded_quickstart(
     milestones = {str(k) for k in range(25, 401, 25)}
     champions = [line.split()[0] for line in lines if line.split() and line.split()[0] in milestones]
     assert champions == [str(k) for k in range(25, 401, 25)]  # 400 generations of 50: every 25th, the last among them
+
+
+def test_the_readme_vector_set_example_finds_the_three_clusters(capsys: pytest.CaptureFixture[str]):
+    out = run_snippet(snippets()[3], capsys)
+    errors = {int(k): float(error) for k, error in zip(out[::2], out[1::2], strict=True)}
+    assert {1, 2, 3} <= set(errors) and errors[2] > 3 * errors[3] and errors[3] < 0.1
 
 
 def test_the_callback_helpers_are_in_auxein_callbacks_and_not_at_the_top_level():

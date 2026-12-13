@@ -5,6 +5,7 @@ from auxein.spaces.codec import CanonicalEncodingError, GenomeCodec, StructuredS
 from auxein.spaces.mixed import Binary, BinarySpace, Categorical, Integer, IntegerSpace, MixedSpace, Real
 from auxein.spaces.sequence import SequenceCodec, SequenceSpace
 from auxein.spaces.space import Space
+from auxein.spaces.vector_set import VectorSet, VectorSetCodec, VectorSetSpace
 
 __all__ = [
     "Binary",
@@ -21,6 +22,9 @@ __all__ = [
     "SequenceSpace",
     "Space",
     "StructuredSpace",
+    "VectorSet",
+    "VectorSetCodec",
+    "VectorSetSpace",
     "canonical_json",
     "codec_of",
 ]
