@@ -72,7 +72,8 @@ def describe_argument(value: object) -> str:
         return f"{{{', '.join(items)}}}" if kind is set else f"frozenset({{{', '.join(items)}}})"
     if isinstance(value, functools.partial) or inspect.isroutine(value):
         return describe_callable(cast("Callable[..., object]", value))
-    return _repr(value)
+    described = _described(value)
+    return _repr(value) if described is None else described
 
 
 def describe_callable(source: Callable[..., object]) -> str:
