@@ -20,6 +20,7 @@ from auxein.environments.scenario import Scenario
 from auxein.environments.step import StepEnvironment
 from auxein.random import RandomStream
 from auxein.spaces import Box
+from auxein.spaces.describe import describe_argument, describe_callable
 
 _SEED_LIMIT = 2**31 - 1
 
@@ -51,7 +52,7 @@ class _Make:
         return _import_gymnasium().make(self.id, **self.kwargs)
 
     def __repr__(self) -> str:
-        return f"make({self.id!r}{''.join(f', {k}={v!r}' for k, v in sorted(self.kwargs.items()))})"
+        return f"make({self.id!r}{''.join(f', {k}={describe_argument(v)}' for k, v in sorted(self.kwargs.items()))})"
 
 
 class _GymWorld:
@@ -156,7 +157,7 @@ class GymnasiumEnvironment:
 
     def __repr__(self) -> str:
         fields = f"info={list(self._info)}, last_info={list(self._last_info)}"
-        return f"GymnasiumEnvironment(env={self._factory!r}, max_steps={self.max_steps}, {fields})"
+        return f"GymnasiumEnvironment(env={describe_callable(self._factory)}, max_steps={self.max_steps}, {fields})"
 
     def run_episode(self, agents: Mapping[str, Agent], scenario: Scenario, rng: RandomStream) -> EpisodeResult:
         return self._inner.run_episode(agents, scenario, rng)

@@ -1,12 +1,17 @@
 """The fixture world, its three implementations, and the step-level adapter."""
 
 import asyncio
+from functools import partial
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
 
+import auxein
 from auxein.backend import Backend
 from auxein.core import ArrayBatch, CandidateId, Status
+from auxein.driver import ConfigurationMismatchError
 from auxein.environments import StepEnvironment
 from auxein.evaluators import EpisodeEvaluator
 from tests.support import pointmass as pm
@@ -154,3 +159,33 @@ def test_the_step_environment_describes_itself_stably():
         text
         == "StepEnvironment(world=PointMassWorld, role='controller', max_steps=60, last=['final_distance', 'max_overshoot', 'success'])"
     )
+
+
+def small_world(limit: float) -> pm.PointMassWorld:
+    return pm.PointMassWorld()
+
+
+def test_a_changed_parameter_of_the_world_is_refused_on_resume(tmp_path: Path):
+    def go(start: Any, limit: float, evaluations: int) -> Any:
+        environment = StepEnvironment(
+            partial(small_world, limit=limit), role="controller", max_steps=5, last=("final_distance", "success", "max_overshoot")
+        )
+        return start(
+            strategy=auxein.RandomSearch(),
+            evaluator=auxein.EpisodeEvaluator(
+                decoder=pm.StepGainsDecoder(), environment=environment, scenarios=pm.scenario_set(2), aggregator=pm.aggregator()
+            ),
+            space=pm.SPACE,
+            objectives=pm.problem().objectives,
+            constraints=pm.problem().constraints,
+            descriptors=pm.problem().descriptors,
+            budget=auxein.Budget(evaluations=evaluations),
+            seed=1,
+            batch_size=5,
+            run_dir=tmp_path / "r",
+        )
+
+    go(auxein.run, 1.0, 5)
+    with pytest.raises(ConfigurationMismatchError, match=r"small_world\(limit=1.0\)"):
+        go(auxein.resume, 2.0, 10)
+    assert go(auxein.resume, 1.0, 10).evaluations_used == 10

@@ -11,6 +11,7 @@ from auxein.environments.episode import EpisodeResult
 from auxein.environments.protocols import Agent
 from auxein.environments.scenario import Scenario
 from auxein.random import RandomStream
+from auxein.spaces.describe import describe_callable
 
 RESERVED = ("steps", "done")
 
@@ -59,8 +60,8 @@ class StepEnvironment:
         self._last = frozenset(last)
 
     def __repr__(self) -> str:
-        name = getattr(self._factory, "__qualname__", type(self._factory).__name__)
-        return f"StepEnvironment(world={name}, role={self.roles[0]!r}, max_steps={self._max_steps}, last={sorted(self._last)})"
+        world = describe_callable(self._factory)
+        return f"StepEnvironment(world={world}, role={self.roles[0]!r}, max_steps={self._max_steps}, last={sorted(self._last)})"
 
     def run_episode(self, agents: Mapping[str, Agent], scenario: Scenario, rng: RandomStream) -> EpisodeResult:
         agent = cast("StepAgent", agents[self.roles[0]])
