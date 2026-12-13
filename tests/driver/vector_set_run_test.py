@@ -38,6 +38,19 @@ def shrunk(item: np.ndarray, by: float) -> np.ndarray:
     return item * by
 
 
+class Shrinker:
+    """A repair that is a method of a parameterised object."""
+
+    def __init__(self, by: float) -> None:
+        self.by = by
+
+    def __repr__(self) -> str:
+        return f"Shrinker(by={self.by})"
+
+    def shrink(self, item: np.ndarray) -> np.ndarray:
+        return item * self.by
+
+
 def arguments(run_dir: Path | None, **over: Any) -> dict[str, Any]:
     settings_: dict[str, Any] = {
         "strategy": auxein.NSGA2(population_size=20, offspring_size=20),
@@ -113,6 +126,16 @@ def test_a_changed_space_or_repair_is_refused_on_resume(tmp_path: Path):
     for changed in (space(0.8), space(0.9, longest=11), mx.SPACE):
         with pytest.raises(ConfigurationMismatchError, match="problem.space: recorded"):
             auxein.resume(budget=auxein.Budget(evaluations=80), **arguments(tmp_path / "r", space=changed))
+    auxein.resume(budget=auxein.Budget(evaluations=80), **arguments(tmp_path / "r", space=space(0.9)))
+
+
+def test_a_repair_that_is_a_method_of_a_changed_object_is_refused_on_resume(tmp_path: Path):
+    def space(by: float) -> VectorSetSpace:
+        return VectorSetSpace(mx.SPACE.item, 1, 12, repair=Shrinker(by).shrink)
+
+    auxein.run(budget=auxein.Budget(evaluations=40), **arguments(tmp_path / "r", space=space(0.9)))
+    with pytest.raises(ConfigurationMismatchError, match=r"Shrinker\(by=0.9\).shrink"):
+        auxein.resume(budget=auxein.Budget(evaluations=80), **arguments(tmp_path / "r", space=space(0.8)))
     auxein.resume(budget=auxein.Budget(evaluations=80), **arguments(tmp_path / "r", space=space(0.9)))
 
 

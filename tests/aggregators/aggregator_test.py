@@ -112,6 +112,13 @@ class Weighted:
     def __repr__(self) -> str:
         return f"Weighted(weight={self.weight})"
 
+    def total(self, m: dict, scale: float = 1.0) -> object:
+        return m["m"] * self.weight * scale
+
+    @classmethod
+    def shared(cls, m: dict) -> object:
+        return m["m"]
+
 
 class Described(Weighted):
     def describe(self) -> str:
@@ -122,6 +129,9 @@ class Plain:
     """A callable object that does not describe itself: its class name is all there is to show."""
 
     def __call__(self, m: dict) -> object:
+        return m["m"]
+
+    def total(self, m: dict) -> object:
         return m["m"]
 
 
@@ -140,12 +150,21 @@ def test_a_parameterised_source_shows_its_parameters():
     assert repr(quantile(functools.partial(weighted, 3), 0.5)) == "quantile(<weighted(3)>, 0.5)"
 
 
+def test_a_method_shows_the_parameters_of_its_object():
+    """The parameters of a method are in the object it is bound to, and its qualified name does not show them."""
+    assert repr(mean(Weighted(0.5).total)) == "mean(<Weighted(weight=0.5).total>)"
+    assert repr(mean(Described(0.5).total)) == "mean(<described with weight 0.5.total>)"
+    assert repr(mean(functools.partial(Weighted(0.5).total, scale=2.0))) == "mean(<Weighted(weight=0.5).total(scale=2.0)>)"
+
+
 def test_functions_and_plain_objects_keep_their_labels():
     """Unchanged from before: a function by its qualified name (never its address), an object without a description by its
     class name, so the description of a run recorded with them is the same as it was."""
     assert repr(mean(weighted)) == "mean(<weighted>)"
     assert repr(mean(lambda m: m["m"])) == "mean(<test_functions_and_plain_objects_keep_their_labels.<locals>.<lambda>>)"
     assert repr(mean(Plain())) == "mean(<Plain>)"
+    assert repr(mean(Plain().total)) == "mean(<Plain.total>)"  # nothing describes the object: never its address
+    assert repr(mean(Weighted(0.5).shared)) == repr(mean(Weighted.shared)) == "mean(<Weighted.shared>)"  # bound to the class
     assert repr(mean(np.abs)) == "mean(<absolute>)"
 
 

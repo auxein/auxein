@@ -156,9 +156,10 @@ class VectorSetSpace:
     one), for items that live on something thinner than a box: projecting centroids back to the unit sphere, for example. It
     is applied to every item that sampling or an operator makes, and the result is clipped to `item`. It is *not* applied
     again to items that are inherited unchanged, so that they keep their exact values from parent to child. It is part of the
-    run's identity: its description (the function's name, with its parameters if it is a `functools.partial` or an object with
-    a `__repr__`) goes into the metadata, and resuming with another one is refused. Two lambdas look alike, so prefer a named
-    function.
+    run's identity: its description goes into the metadata, and resuming with another one is refused. The description is the
+    function's name, with the parameters of a `functools.partial`, and for an object, or a method of one, what its `describe()`
+    or `__repr__` says. The variables of a lambda or a closure, and an object with neither, do not show: a change there is
+    **not** noticed, so pass parameters in one of the other ways.
 
     `NSGA2` and `StructuredGeneticAlgorithm` have default operators for this space (see
     `auxein.strategies.structured.vector_set_mutations` and `VectorSetCrossover`). An operator of your own should build its new

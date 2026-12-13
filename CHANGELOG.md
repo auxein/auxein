@@ -16,6 +16,10 @@
   failed. Such a gene is now left as it is; in every other dimension the operator is unchanged.
 - Fixed: `SequenceMutation` and a `mutation=` mix of the structured strategies accepted probabilities that are infinite or NaN,
   or whose sum overflows, and then almost always chose the last operator. They are now a `ValueError`.
+- Fixed: **a changed parameter of a method used as an aggregator source resumed silently.** `mean(Weighted(0.5).total)` was
+  labelled `Weighted.total` for any weight. The label now starts with the object's `describe()` or its class's `__repr__`
+  (design doc §6.5); the methods of objects with neither keep their labels. A run recorded before with such a source has a
+  different description now, so resuming it is refused with a `ConfigurationMismatchError` that shows both labels.
 
 ## 0.3.3 (2026-10-17)
 
