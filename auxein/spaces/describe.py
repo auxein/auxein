@@ -59,7 +59,7 @@ def _host_bytes(array: Any, path: _Path) -> list[bytes]:
     """The complete contents of a numpy array. Its buffer is used only where it holds the values and nothing else: that of
     objects and variable-width strings holds pointers, and that of records and long doubles has undefined padding."""
     parts: list[bytes] = []
-    if hasattr(array, "mask"):  # a numpy masked array
+    if isinstance(array, np.ma.MaskedArray):
         parts = [
             np.asarray(array.mask).tobytes(),
             _value(array.fill_value, path).encode("utf-8", "backslashreplace"),
