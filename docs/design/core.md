@@ -927,7 +927,7 @@ notebooks/         # the four executed notebooks: the introductory documentation
 
 ## 13. Versioning
 
-- The current version is **0.3.3**, and the project stays on **0.x** until the API has settled. **0.3.0 was the first release of the new core** (PyPI, with the extras `torch`, `cma` and `gymnasium`), with one acceptance item still open: the CUDA run of the GPU smoke suite (§11.4, criterion 5), whose report is committed when it has been made. A release is a GitHub release of a `v<version>` tag: the release workflow builds the package and publishes it with PyPI trusted publishing.
+- The current version is **0.3.3**, and the project stays on **0.x** until the API has settled. **0.3.0 was the first version of the new core**, and **0.3.3 the first one published to PyPI** (on 2026-12-13, with the extras `torch`, `cma` and `gymnasium`; the versions before it were only tagged), with one acceptance item still open: the CUDA run of the GPU smoke suite (§11.4, criterion 5), whose report is committed when it has been made. A release is a GitHub release of a `v<version>` tag: the release workflow builds the package and publishes it with PyPI trusted publishing.
 
 ---
 
@@ -954,7 +954,7 @@ Each step ends with passing tests and is a candidate for its own Claude Code pro
 9. **External strategies, adapters and notebooks (done):** `PycmaStrategy` (pycma through the ask/tell contract, with the strategy's own random stream, failure substitution, and no checkpoints: the `supports_checkpoints` capability), the Gymnasium adapter (`GymnasiumEnvironment`, built on `StepEnvironment`, with seeds derived from the scenarios) and `LinearPolicy`, and the four notebooks (Rastrigin, linear regression, logistic regression, polynomial regression), executed in CI.
 
 
-**The roadmap is complete.** What comes next is in the open questions below (§15), in the toy domains that were deferred (§11.2: the two-ship encounter and the prompt-evolution domain, which would exercise the agent layer and structured genomes end to end beyond the test fixtures), and in the CUDA run of the GPU smoke suite that is still pending (§11.4, criterion 5), after which a first release can be considered. Nothing is published, tagged or versioned yet (§13).
+**The roadmap is complete.** What comes next is in the open questions below (§15), in the toy domains that were deferred (§11.2: the two-ship encounter and the prompt-evolution domain, which would exercise the agent layer and structured genomes end to end beyond the test fixtures), and in the CUDA run of the GPU smoke suite that is still pending (§11.4, criterion 5). Versions and releases are in §13.
 
 ---
 
