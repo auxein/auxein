@@ -83,7 +83,7 @@ def _tensor_bytes(tensor: Any) -> list[bytes]:
     else:
         dense = tensor.cpu().resolve_conj().resolve_neg().contiguous().reshape(-1)
         return [dense.view(torch.uint8).numpy().tobytes()]
-    return [piece for part in parts for piece in _tensor_bytes(part)]
+    return [str(tensor.layout).encode(), *(piece for part in parts for piece in _tensor_bytes(part))]
 
 
 def _array(array: Any, path: _Path) -> str:
