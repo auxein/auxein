@@ -2,6 +2,8 @@
 
 ## 0.3.3 (2026-10-17)
 
+The first version of the new core on PyPI, published on 2026-12-13.
+
 - Fixed: **one Ctrl-C did not stop a run whose evaluator computes on the driver's thread** (a `VectorisedEvaluator`, a
   batched `EpisodeEvaluator`, inline). `asyncio.run` turns the first Ctrl-C into a cancellation of the driver's task, which is
   delivered only when the task yields to the event loop, and the live loop yielded only while replaying: the run went on to
@@ -28,7 +30,7 @@
 Auxein is rewritten around a new core, designed as a framework for evolving agents that act in environments (see the
 [design document](docs/design/core.md)). **There is no backward compatibility with 0.x**: the old engine, its API and its
 notebooks are gone from the repository, and remain available at the git tag [`v0.2.0`](https://github.com/auxein/auxein/tree/v0.2.0).
-This is the first release of the new core, published to PyPI. Known gap: the GPU smoke suite has been run on Apple Metal and on the CPU but not yet on CUDA (design doc §11.4, criterion 5).
+This is the first version of the new core, tagged `v0.3.0` but not published to PyPI: the first version of the new core there is 0.3.3. Known gap: the GPU smoke suite has been run on Apple Metal and on the CPU but not yet on CUDA (design doc §11.4, criterion 5).
 
 What exists now:
 
