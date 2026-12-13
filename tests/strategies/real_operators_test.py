@@ -168,6 +168,30 @@ def test_polynomial_mutation_is_reproducible_and_validated(backend: Backend):
 # --- in the genetic algorithm ---
 
 
+def test_a_gene_whose_bounds_coincide_in_the_precision_is_left_alone_and_the_others_move(backend: Backend):
+    """`[1, 1 + 1e-8]` is a valid range with one float32 number in it: dividing by its width would make the gene NaN."""
+    lower, upper = backend.asarray([1.0, -1.0]), backend.asarray([1.0 + 1e-8, 1.0])
+    genomes = backend.asarray([[1.0, 0.0]] * 50)
+    moved, _ = PolynomialMutation(probability=1.0).bounded(lower, upper).mutate(genomes, None, upper - lower, stream(backend), backend)
+    host = backend.to_numpy(moved)
+    assert np.isfinite(host).all() and (host[:, 1] != 0.0).all()
+    if backend.precision == "float32":
+        assert (host[:, 0] == 1.0).all()
+
+
+def test_nsga2_searches_a_box_with_a_range_that_is_one_number_in_float32(backend: Backend):
+    result = auxein.run(
+        strategy=auxein.NSGA2(20, 20),
+        evaluator=auxein.FunctionEvaluator(lambda genome: float((genome * genome).sum())),
+        space=Box([1.0, -1.0], [1.0 + 1e-8, 1.0]),
+        budget=auxein.Budget(evaluations=200),
+        seed=1,
+        backend=backend,
+        batch_size=20,
+    )
+    assert result.status_counts["ok"] == 200
+
+
 def test_the_genetic_algorithm_can_use_them_and_keeps_its_own_defaults(backend: Backend):
     sphere = auxein.VectorisedEvaluator(lambda X: backend.xp.sum(X * X, axis=1))
     result = auxein.run(

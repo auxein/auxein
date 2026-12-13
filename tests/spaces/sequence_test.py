@@ -176,6 +176,9 @@ def test_the_edits_are_chosen_with_the_configured_probabilities():
     assert 0.70 < grew / 2000 < 0.80  # 3 : 1
     with pytest.raises(ValueError, match="not all zero"):
         SequenceMutation(0, 0, 0, 0)
+    for weights in ((float("inf"), 1.0), (1e308, 1e308)):  # every draw would fall through to the last operation
+        with pytest.raises(ValueError, match="finite sum"):
+            SequenceMutation(*weights)
     with pytest.raises(ValueError, match="edits"):
         SequenceMutation(edits=0)
 

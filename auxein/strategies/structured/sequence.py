@@ -6,7 +6,7 @@ from auxein.backend import Backend
 from auxein.random import RandomStream
 from auxein.spaces import SequenceSpace
 from auxein.spaces.sequence import Genome
-from auxein.strategies.structured.variation import VariationContext
+from auxein.strategies.structured.variation import VariationContext, check_weights
 
 _HOST = Backend()
 _OPERATIONS = ("insert", "delete", "replace", "swap")
@@ -45,8 +45,7 @@ class SequenceMutation:
 
     def __init__(self, insert: float = 1.0, delete: float = 1.0, replace: float = 1.0, swap: float = 1.0, edits: int = 1) -> None:
         weights = {"insert": insert, "delete": delete, "replace": replace, "swap": swap}
-        if any(w < 0 for w in weights.values()) or sum(weights.values()) <= 0:
-            raise ValueError(f"the probabilities must not be negative and not all zero, got {weights}")
+        check_weights(weights.values(), f"the probabilities of {', '.join(weights)}")
         if edits < 1:
             raise ValueError(f"edits must be at least 1, got {edits}")
         self.weights, self.edits = weights, edits

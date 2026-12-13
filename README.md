@@ -24,7 +24,7 @@ This is a rewrite: **there is no backward compatibility with 0.x**. The earlier 
 ## What Auxein offers
 
 - **Strategies** that propose candidates and learn from the results: `RandomSearch`; a composable `GeneticAlgorithm` (tournament and SUS selection, intermediate, uniform and simulated binary crossover, Gaussian, self-adaptive and polynomial mutation) with type-aware operators for integer, binary and categorical genes; `StructuredGeneticAlgorithm` for genomes that are not arrays, with recorded and replayed LLM-style operators; `NSGA2` for several objectives, with constraints; `PycmaStrategy`, CMA-ES from pycma; and `Scalarised`, which runs any single-objective strategy on a multi-objective problem.
-- **Search spaces:** `Box` (with log scale), `MixedSpace` of real, integer, binary and categorical dimensions (also `IntegerSpace` and `BinarySpace`), and `SequenceSpace` for variable-length sequences; your own through a small codec protocol.
+- **Search spaces:** `Box` (with log scale), `MixedSpace` of real, integer, binary and categorical dimensions (also `IntegerSpace` and `BinarySpace`), `SequenceSpace` for variable-length sequences, and `VectorSetSpace` for sets of real vectors whose number evolves too (cluster centres, waypoints, sensors); your own through a small codec protocol.
 - **Evaluators and the agent layer:** plain functions (`FunctionEvaluator`), vectorised ones on whole populations (`VectorisedEvaluator`), and `EpisodeEvaluator`, which runs agents in every scenario of a seeded `ScenarioSet` and turns the measurements into objectives, constraints and descriptors with an `Aggregator` (mean, worst case, quantile, CVaR). Step-level worlds, a Gymnasium adapter (`GymnasiumEnvironment`, `LinearPolicy`), a batched neural-network policy for teams of identical agents (`MLPPolicy`) and held-out evaluation are included. Directions are explicit per objective, and constraints are violation amounts.
 - **Concurrency, failures and timeouts:** concurrent evaluation in threads or worker processes, steady-state or generation delivery, deterministic mode (the same event log whatever the number of workers), `async def` evaluators, per-evaluation timeouts, and failures that are recorded and ranked last instead of stopping the run.
 - **Recording, checkpoints and resume:** with a `run_dir`, every candidate, its lineage, its evaluations and its per-scenario measurements go into an SQLite file, read back with `open_run`. Checkpoints are written without pickle, and `resume` continues an interrupted, killed or finished run as if it had never stopped, or extends it with a larger budget.
@@ -92,6 +92,40 @@ with auxein.open_run("runs/rastrigin") as run:
 ```
 
 `best_up_to(k)` is the champion after generation `k`, `best_in(k)` the best of that generation alone, and `pareto_front_up_to(k)` the front of a multi-objective run.
+
+### Evolving a set of vectors
+
+When the number of things is part of the question (how many clusters, and where?), a genome can be a set of vectors. `NSGA2` has operators for it that move, insert, delete, split and merge items, and gives one answer per trade-off:
+
+```python
+import numpy as np
+
+import auxein
+
+rng = np.random.default_rng(0)
+points = np.concatenate([rng.normal(centre, 0.05, (50, 2)) for centre in ([-0.6, -0.5], [0.6, -0.4], [0.0, 0.7])])
+
+
+def clustering(centres):
+    """`centres.vectors` is a read-only (k, 2) array with one centre per row."""
+    distances = np.linalg.norm(points[:, None] - centres.vectors[None], axis=2)
+    return auxein.Result({"error": distances.min(axis=1).mean(), "centres": len(centres)})
+
+
+result = auxein.run(
+    strategy=auxein.NSGA2(),
+    evaluator=auxein.FunctionEvaluator(clustering),
+    space=auxein.VectorSetSpace(auxein.Box(-1.0, 1.0, dim=2), min_length=1, max_length=8),
+    objectives=[auxein.Objective("error"), auxein.Objective("centres")],
+    budget=auxein.Budget(evaluations=5_000),
+    seed=1,
+)
+
+for best in sorted(result.pareto_front, key=lambda e: e.objectives["centres"]):
+    print(len(best.candidate.genome), round(best.objectives["error"], 3))  # the error stops falling at three centres
+```
+
+The operators can be reweighted and mixed with your own (`vector_set_mutations` in `auxein.strategies.structured`), and `repair=` keeps items on a surface, such as unit vectors.
 
 ## Documentation
 

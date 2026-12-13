@@ -17,7 +17,7 @@ from auxein.core import (
 )
 from auxein.core._typing import G
 from auxein.core.evaluation_batch import INFEASIBLE
-from auxein.spaces import GenomeCodec, SequenceSpace, codec_of
+from auxein.spaces import GenomeCodec, SequenceSpace, VectorSetSpace, codec_of
 from auxein.strategies.ga.base import ParentSelection, PopulationView
 from auxein.strategies.ga.ranking import rank_order
 from auxein.strategies.ga.selection import TournamentSelection
@@ -26,8 +26,10 @@ from auxein.strategies.structured.variation import (
     StructuredMutation,
     StructuredRecombination,
     VariationContext,
+    check_weights,
     warn_if_unrecorded,
 )
+from auxein.strategies.structured.vector_set import VectorSetCrossover, vector_set_mutations
 
 DEFAULT_POPULATION_SIZE = 50
 
@@ -44,11 +46,13 @@ class StructuredGeneticAlgorithm(Generic[G]):
     with itself. Every candidate is evaluated once.
 
     **Operators.** `mutation` and `recombination` are `StructuredMutation` and `StructuredRecombination` objects. For a
-    `SequenceSpace` they default to `SequenceMutation()` and `SequenceCrossover()`; for any other space a mutation must be
-    given (and recombination is optional: without it a child copies its first parent and records one parent). `mutation` may
-    also be a list of `(operator, probability)` pairs, mixed by those probabilities, which is how an external operator
-    (`ExternalMutation`, an LLM-driven rewrite) is used next to the built-in ones. A child is made by selecting two distinct
-    parents, recombining them with probability `crossover_probability` (otherwise copying the first), and mutating the result.
+    `SequenceSpace` they default to `SequenceMutation()` and `SequenceCrossover()`, and for a `VectorSetSpace` to
+    `vector_set_mutations()` and `VectorSetCrossover()`; for any other space a mutation must be given (and recombination is
+    optional: without it a child copies its first parent and records one parent). `mutation` may also be a list of
+    `(operator, probability)` pairs, mixed by those probabilities, which is how an external operator (`ExternalMutation`, an
+    LLM-driven rewrite) is used next to the built-in ones; an operator that says it does not apply to a genome (see
+    `StructuredMutation`) is left out of the choice for it. A child is made by selecting two distinct parents, recombining
+    them with probability `crossover_probability` (otherwise copying the first), and mutating the result.
     Origins name the operators used, e.g. `"tournament+one_point+sequence"`.
 
     The space needs a codec (design doc §4.1): the population goes into checkpoints through it, and genomes are recorded
@@ -85,8 +89,9 @@ class StructuredGeneticAlgorithm(Generic[G]):
                 pairs = [(cast("StructuredMutation[G]", mutation), 1.0)]
             else:
                 pairs = list(cast("Sequence[tuple[StructuredMutation[G], float]]", mutation))
-            if not pairs or any(weight < 0 for _, weight in pairs) or sum(weight for _, weight in pairs) <= 0:
-                raise ValueError("mutation needs at least one operator, with non-negative probabilities that do not all vanish")
+            if not pairs:
+                raise ValueError("mutation needs at least one operator")
+            check_weights((weight for _, weight in pairs), "the probabilities of the mutation operators")
             self._mutations = pairs
         self.crossover_probability = crossover_probability
         self.convergence_tolerance = convergence_tolerance
@@ -146,6 +151,9 @@ class StructuredGeneticAlgorithm(Generic[G]):
         if isinstance(problem.space, SequenceSpace):
             mutations = mutations or [(cast("StructuredMutation[G]", SequenceMutation()), 1.0)]
             recombination = recombination or cast("StructuredRecombination[G]", SequenceCrossover())
+        elif isinstance(problem.space, VectorSetSpace):
+            mutations = mutations or cast("list[tuple[StructuredMutation[G], float]]", vector_set_mutations())
+            recombination = recombination or cast("StructuredRecombination[G]", VectorSetCrossover())
         if not mutations:
             raise ValueError(f"the space {problem.space!r} has no default operators: pass mutation= (and optionally recombination=)")
         self._problem, self._ctx, self._codec = problem, ctx, codec
@@ -250,12 +258,25 @@ class StructuredGeneticAlgorithm(Generic[G]):
                 pedigree, recombined = (self._ids[i], self._ids[j]), recombination.name
             else:
                 child, pedigree, recombined = a, (self._ids[i],), "copy"
-            mutation = self._pick_mutation(mutations, rng)
+            mutation = self._pick_mutation(self._applicable(mutations, child, variation), rng)
             child = mutation.mutate(child, rng, variation)
             genomes.append(child)
             parents.append(pedigree)
             origins.append(f"{self.selection.name}+{recombined}+{mutation.name}")
         return genomes, parents, origins
+
+    @staticmethod
+    def _applicable(
+        options: list[tuple[StructuredMutation[G], float]], genome: G, ctx: VariationContext[G]
+    ) -> list[tuple[StructuredMutation[G], float]]:
+        """The operators that can change this genome, or all of them when none can (the one picked then returns it unchanged).
+
+        A mix in which no operator has `applies` is returned as it is, entries of probability 0 included: `_pick_mutation` makes
+        no draw for a single option, so dropping one could shift every later draw, and a recorded run would not replay."""
+        if len(options) == 1 or not any(hasattr(operator, "applies") for operator, _ in options):
+            return options
+        usable = [(m, w) for m, w in options if w > 0 and (not hasattr(m, "applies") or cast("Any", m).applies(genome, ctx))]
+        return usable if usable else options
 
     @staticmethod
     def _pick_mutation(options: list[tuple[StructuredMutation[G], float]], rng: Any) -> StructuredMutation[G]:

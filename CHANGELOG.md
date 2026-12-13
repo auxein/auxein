@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+- **`VectorSetSpace`, sets of real vectors whose number evolves** (design doc §4.5): a genome is a `VectorSet`, an immutable
+  `(k, d)` matrix of `min_length` to `max_length` items of a `Box`, stored in a canonical order, so that the same set always
+  has the same bytes, and recorded exactly in base64, at about half the size of JSON numbers. An optional `repair` function
+  keeps items on something thinner than the box, such as the unit sphere; it is part of the run's identity.
+- **Default operators for it** in `NSGA2` and `StructuredGeneticAlgorithm` (design doc §3.3): perturb, insert, delete, split
+  and merge mutations, each named in the origins of the children it makes, and `VectorSetCrossover`, which always keeps the
+  items that both parents have. `vector_set_mutations()` gives the mix, to reweight or extend.
+- A structured mutation may have `applies(genome, ctx)`, which says whether it can change a genome; a mix of operators then
+  chooses among those that can. Operators without it behave as before.
+- Fixed: **`PolynomialMutation` (the default of `NSGA2`) made NaN genes in a dimension whose bounds are the same number in the
+  run's precision**, such as `[1, 1 + 1e-8]` in float32: it divided by the width, and the evaluations of those children
+  failed. Such a gene is now left as it is; in every other dimension the operator is unchanged.
+- Fixed: `SequenceMutation` and a `mutation=` mix of the structured strategies accepted probabilities that are infinite or NaN,
+  or whose sum overflows, and then almost always chose the last operator. They are now a `ValueError`.
+- Fixed: **a changed parameter of a method used as an aggregator source resumed silently.** `mean(Weighted(0.5).total)` was
+  labelled `Weighted.total` for any weight. The label now starts with the object's `describe()` or its class's `__repr__`
+  (design doc §6.5); the methods of objects with neither keep their labels. A run recorded before with such a source has a
+  different description now, so resuming it is refused with a `ConfigurationMismatchError` that shows both labels.
+
 ## 0.3.3 (2026-10-17)
 
 The first version of the new core on PyPI, published on 2026-12-13.

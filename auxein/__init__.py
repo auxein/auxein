@@ -26,7 +26,18 @@ from auxein.driver import Budget, Progress, RecordingDisabledWarning, RunResult,
 from auxein.environments import EpisodeResult, Scenario, ScenarioSet
 from auxein.evaluators import EpisodeEvaluator, FunctionEvaluator, VectorisedEvaluator
 from auxein.recording import open_run
-from auxein.spaces import Binary, BinarySpace, Box, Categorical, Integer, IntegerSpace, MixedSpace, Real, SequenceSpace
+from auxein.spaces import (
+    Binary,
+    BinarySpace,
+    Box,
+    Categorical,
+    Integer,
+    IntegerSpace,
+    MixedSpace,
+    Real,
+    SequenceSpace,
+    VectorSetSpace,
+)
 from auxein.strategies import (
     NSGA2,
     Chebyshev,
@@ -75,6 +86,7 @@ __all__ = [
     "Status",
     "StopRun",
     "StructuredGeneticAlgorithm",
+    "VectorSetSpace",
     "VectorisedEvaluator",
     "WeightedSum",
     "__version__",

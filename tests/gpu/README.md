@@ -33,7 +33,7 @@ and a test checks that it is).
 | `gpu_backend_test.py` | `Backend` validation for the device; arrays, integer arrays, arithmetic, sorting and gathering on it |
 | `gpu_random_test.py` | streams generating on the device; moments; reproducibility on the same device; `state_dict` round trips; pickling |
 | `gpu_box_test.py` | `Box` sampling on the device, on a log scale, and at bounds float32 cannot represent |
-| `gpu_search_test.py` | `GeneticAlgorithm` (selections × mutations), `RandomSearch` and `StructuredGeneticAlgorithm` end to end with a `VectorisedEvaluator`; results stay on the device |
+| `gpu_search_test.py` | `GeneticAlgorithm` (selections × mutations), `RandomSearch` and `StructuredGeneticAlgorithm` end to end with a `VectorisedEvaluator`; results stay on the device; `NSGA2` on a `VectorSetSpace`, whose genomes are made with draws from the device and stay on the host |
 | `gpu_episodes_test.py` | the batched point mass through `EpisodeEvaluator` with aggregators reducing device arrays; agreement with numpy float64 |
 | `gpu_resume_test.py` | checkpoints restore their arrays to the device; an extended run and a replay without checkpoints equal the uninterrupted run **on the same device** |
 | `gpu_probe_test.py` | the performance probe (below) |
