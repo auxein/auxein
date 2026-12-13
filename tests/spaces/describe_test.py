@@ -123,6 +123,25 @@ def test_tensors_in_dtypes_and_layouts_that_numpy_does_not_have_are_digested_who
     assert "sha256=" in label(x=make(1.0))
 
 
+def test_the_fill_value_of_a_masked_array_is_in_its_digest():
+    """It is what a callable gets from `filled()`, so it changes the values although the data and the mask are the same."""
+
+    def make(fill_value: float) -> Any:
+        return np.ma.array([1.0, 2.0], mask=[False, True], fill_value=fill_value)
+
+    assert label(x=make(0.0)) == label(x=make(0.0)) != label(x=make(9.0))
+
+
+def test_the_layout_of_a_sparse_tensor_is_in_its_digest():
+    """A matrix by rows and its transpose by columns have the same components, but not the same values."""
+    torch = pytest.importorskip("torch")
+    matrix = torch.tensor([[0.0, 1.0], [0.0, 2.0]])
+    rows, columns = matrix.to_sparse_csr(), matrix.T.to_sparse_csc()
+    assert torch.equal(rows.crow_indices(), columns.ccol_indices()) and torch.equal(rows.col_indices(), columns.row_indices())
+    assert torch.equal(rows.values(), columns.values())
+    assert label(x=rows) == label(x=matrix.to_sparse_csr()) != label(x=columns)
+
+
 def test_a_container_that_holds_itself_is_described_up_to_there():
     """It is a valid argument, and following it for ever would stop the run from starting."""
     items: list[Any] = []
