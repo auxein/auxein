@@ -60,7 +60,11 @@ def _host_bytes(array: Any, path: _Path) -> list[bytes]:
     objects and variable-width strings holds pointers, and that of records and long doubles has undefined padding."""
     parts: list[bytes] = []
     if hasattr(array, "mask"):  # a numpy masked array
-        parts, array = [np.asarray(array.mask).tobytes()], array.data
+        parts = [
+            np.asarray(array.mask).tobytes(),
+            _value(array.fill_value, path).encode("utf-8", "backslashreplace"),
+        ]
+        array = array.data
     host: Any = np.asarray(array)
     if host.dtype.kind in "OTV" or host.dtype.char in "gG":
         return parts + [_value(element, path).encode("utf-8", "backslashreplace") for element in host.ravel().tolist()]
