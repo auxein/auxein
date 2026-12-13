@@ -20,7 +20,7 @@ def _name_of(function: object) -> str:
 
 def _repr(value: object) -> str:
     """The repr without memory addresses, which are in the default repr of objects and functions, also inside another repr."""
-    return _ADDRESS.sub("", repr(value))
+    return repr(value) if isinstance(value, (str, bytes, bytearray)) else _ADDRESS.sub("", repr(value))
 
 
 def _described(instance: object) -> str | None:
