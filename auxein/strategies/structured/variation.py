@@ -5,9 +5,10 @@ draw their randomness only from the stream they are given.
 """
 
 import hashlib
+import math
 import time
 import warnings
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, Generic, Protocol
 
@@ -33,6 +34,17 @@ class OperatorError(RuntimeError):
 class OperatorNotRecordedWarning(UserWarning):
     """A strategy uses external proposal operators in a run that is not recorded: every call is live, nothing is kept, and the
     run cannot be reproduced or resumed. Pass `run_dir` to record the calls."""
+
+
+def check_weights(weights: Iterable[float], what: str) -> None:
+    """Raise unless the relative weights of a choice are non-negative and have a positive, **finite** sum.
+
+    The sum matters as well as each weight: two weights of 1e308 add up to infinity. A draw scaled by an infinite (or NaN)
+    total never falls in anybody's share, so the choice would silently go to the last option."""
+    values = [float(weight) for weight in weights]
+    total = sum(values)
+    if not all(value >= 0 for value in values) or not 0 < total < math.inf:
+        raise ValueError(f"{what} must not be negative and not all zero, and must have a finite sum, got {values}")
 
 
 @dataclass(frozen=True)

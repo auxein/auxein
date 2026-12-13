@@ -14,6 +14,8 @@
 - Fixed: **`PolynomialMutation` (the default of `NSGA2`) made NaN genes in a dimension whose bounds are the same number in the
   run's precision**, such as `[1, 1 + 1e-8]` in float32: it divided by the width, and the evaluations of those children
   failed. Such a gene is now left as it is; in every other dimension the operator is unchanged.
+- Fixed: `SequenceMutation` and a `mutation=` mix of the structured strategies accepted probabilities that are infinite or NaN,
+  or whose sum overflows, and then almost always chose the last operator. They are now a `ValueError`.
 
 ## 0.3.3 (2026-10-17)
 

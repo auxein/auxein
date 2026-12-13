@@ -18,7 +18,7 @@ from auxein.random import RandomStream
 from auxein.spaces import VectorSet, VectorSetSpace
 from auxein.spaces.vector_set import Matrix
 from auxein.strategies.ga.mutation import PolynomialMutation
-from auxein.strategies.structured.variation import StructuredMutation, VariationContext
+from auxein.strategies.structured.variation import StructuredMutation, VariationContext, check_weights
 
 
 def _space(ctx: VariationContext[VectorSet]) -> VectorSetSpace:
@@ -219,10 +219,11 @@ class VectorSetMerge:
         if not self.applies(genome, ctx):
             return genome
         vectors = genome.vectors
-        scaled = vectors.astype(np.float64) / (space.item.upper - space.item.lower)
+        exact, width = vectors.astype(np.float64), space.item.upper - space.item.lower
         best, pair = float("inf"), (0, 1)
         for i in range(len(vectors) - 1):  # row by row: a (k, k, d) difference would be large for long sets of long vectors
-            gaps = ((scaled[i + 1 :] - scaled[i]) ** 2).sum(axis=1)
+            # subtract, then divide: far from the origin, scaled coordinates would round away the differences between items
+            gaps = (((exact[i + 1 :] - exact[i]) / width) ** 2).sum(axis=1)
             j = int(gaps.argmin())
             if float(gaps[j]) < best:
                 best, pair = float(gaps[j]), (i, i + 1 + j)
@@ -247,8 +248,7 @@ def vector_set_mutations(
         (VectorSetSplit(), split),
         (VectorSetMerge(), merge),
     )
-    if any(not weight >= 0 for _, weight in pairs) or not sum(weight for _, weight in pairs) > 0:
-        raise ValueError(f"the weights must not be negative and not all zero, got {[weight for _, weight in pairs]}")
+    check_weights((weight for _, weight in pairs), "the weights of perturb, insert, delete, split and merge")
     return [(operator, weight) for operator, weight in pairs if weight > 0]
 
 

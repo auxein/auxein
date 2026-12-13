@@ -26,6 +26,7 @@ from auxein.strategies.structured.variation import (
     StructuredMutation,
     StructuredRecombination,
     VariationContext,
+    check_weights,
     warn_if_unrecorded,
 )
 from auxein.strategies.structured.vector_set import VectorSetCrossover, vector_set_mutations
@@ -88,8 +89,9 @@ class StructuredGeneticAlgorithm(Generic[G]):
                 pairs = [(cast("StructuredMutation[G]", mutation), 1.0)]
             else:
                 pairs = list(cast("Sequence[tuple[StructuredMutation[G], float]]", mutation))
-            if not pairs or any(weight < 0 for _, weight in pairs) or sum(weight for _, weight in pairs) <= 0:
-                raise ValueError("mutation needs at least one operator, with non-negative probabilities that do not all vanish")
+            if not pairs:
+                raise ValueError("mutation needs at least one operator")
+            check_weights((weight for _, weight in pairs), "the probabilities of the mutation operators")
             self._mutations = pairs
         self.crossover_probability = crossover_probability
         self.convergence_tolerance = convergence_tolerance

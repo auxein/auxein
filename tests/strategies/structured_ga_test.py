@@ -88,8 +88,12 @@ def test_defaults_capabilities_and_repr():
         ({"offspring_size": 0}, "offspring_size must be at least 1"),
         ({"crossover_probability": 1.5}, "crossover_probability"),
         ({"mutation": []}, "at least one operator"),
-        ({"mutation": [(SequenceMutation(), -1.0)]}, "non-negative"),
-        ({"mutation": [(SequenceMutation(), 0.0)]}, "do not all vanish"),
+        ({"mutation": [(SequenceMutation(), -1.0)]}, "must not be negative"),
+        ({"mutation": [(SequenceMutation(), 0.0)]}, "not all zero"),
+        ({"mutation": []}, "at least one operator"),
+        ({"mutation": [(SequenceMutation(), float("inf")), (SequenceMutation(), 1.0)]}, "finite sum"),
+        ({"mutation": [(SequenceMutation(), float("nan")), (SequenceMutation(), 1.0)]}, "must not be negative"),
+        ({"mutation": [(SequenceMutation(), 1e308), (SequenceMutation(), 1e308)]}, "finite sum"),
     ],
 )
 def test_constructor_validation(kwargs, message):

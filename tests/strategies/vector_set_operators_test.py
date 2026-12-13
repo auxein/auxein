@@ -127,6 +127,14 @@ def test_split_is_symmetric_and_merge_takes_the_closest_pair_relative_to_the_box
     assert merged == VectorSet(np.array([[-0.9, 11.0], [0.0, 10.0]]))
 
 
+def test_merge_takes_the_closest_pair_of_a_narrow_box_far_from_the_origin():
+    """At 1e16 the next float64 number is 2 away: coordinates divided by the width before the subtraction lose the difference."""
+    space = VectorSetSpace(Box(1e16, 1e16 + 6, dim=1), 1, 4)
+    three = VectorSet(1e16 + np.array([[0.0], [4.0], [6.0]]))
+    merged = VectorSetMerge().mutate(three, stream(Backend()), context(space))
+    assert len(merged) == 2 and merged.vectors[0, 0] == 1e16 and merged.vectors[1, 0] >= 1e16 + 4
+
+
 def test_insert_copies_an_item_nearby_or_draws_one():
     rng, ctx = stream(Backend()), context(SPACE)
     genome = VectorSet(np.array([[0.5, 50.0]]))
@@ -194,7 +202,14 @@ def test_the_default_mix_can_be_reweighted_and_every_parameter_is_in_its_descrip
         ("delete", 1.0),
         ("merge", 1.0),
     ]
-    for bad in ({"perturb": -1.0}, {"perturb": float("nan")}, dict.fromkeys(("perturb", "insert", "delete", "split", "merge"), 0.0)):
+    overflow = {"perturb": 1e308, "insert": 1e308}  # each is finite, the sum is not
+    for bad in (
+        {"perturb": -1.0},
+        {"perturb": float("nan")},
+        {"perturb": float("inf")},
+        overflow,
+        dict.fromkeys(("perturb", "insert", "delete", "split", "merge"), 0.0),
+    ):
         with pytest.raises(ValueError, match="weights"):
             vector_set_mutations(**bad)
     assert repr(VectorSetPerturb(eta=7.0)) != repr(VectorSetPerturb()) and repr(VectorSetInsert(scale=0.2)) != repr(VectorSetInsert())
