@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-14)
+
+Sets of vectors as genomes, NSGA-II with four and five objectives, and a stricter check that a resumed run is the same run.
+
+**Upgrading: some runs recorded with 0.3.x cannot be resumed.** Their description has changed, so `resume` stops with a
+`ConfigurationMismatchError` that shows both. It happens when the recording has one of these: a `functools.partial`, a callable
+object with a `describe()` or `__repr__`, or a method of such an object, as a fitness function; such a method, or a partial with
+an array, as an aggregator source; a numpy function as either, if it was recorded with numpy 1.26; a factory function in a
+`GymnasiumEnvironment`, or a partial in a `StepEnvironment`. Finish those runs with 0.3.3. Runs with plain functions resume as
+before, every recording can still be read, and nothing in the API has been removed.
 
 - **`VectorSetSpace`, sets of real vectors whose number evolves** (design doc §4.5): a genome is a `VectorSet`, an immutable
   `(k, d)` matrix of `min_length` to `max_length` items of a `Box`, stored in a canonical order, so that the same set always
