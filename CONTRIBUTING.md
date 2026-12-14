@@ -139,8 +139,14 @@ Releases are made by the maintainers. The version is `0.x` until the API settles
    updates `uv.lock` (`uv lock`), turns `## Unreleased` in the changelog into `## <version> (<date>)`, and updates the
    version in the design document's header and in §13. Historical records (earlier changelog entries, benchmark reports, GPU
    smoke reports) keep the versions they were written for.
-2. Once it is merged, tag the merge commit `v<version>` and publish a GitHub release of the tag. The release workflow builds
-   the package from that commit and publishes it to PyPI with trusted publishing, so the tag and `pyproject.toml` must agree.
+2. Once it is merged, check the merge commit: `uv run python scripts/check_release.py v<version>`. It fails unless the tag, the
+   version in `pyproject.toml`, the changelog (a section for the version, nothing left under `## Unreleased`) and the version
+   of the built wheel agree.
+3. Tag the merge commit `v<version>` and publish a GitHub release of the tag. CI runs the same check on every pushed tag `v*`.
+   The release workflow runs it again, and only then builds the package from that commit and publishes it to PyPI with trusted
+   publishing.
+
+A version cannot be uploaded to PyPI twice, so a mistake found after that needs a new version.
 
 ## Licence
 

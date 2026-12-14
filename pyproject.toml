@@ -75,7 +75,7 @@ select = ["E", "F", "W", "B", "UP", "I"]
 "benchmarks/mo_report.py" = ["E501"]  # the same: prose in template strings
 
 [tool.pyright]
-include = ["auxein", "benchmarks"]
+include = ["auxein", "benchmarks", "scripts"]
 exclude = ["benchmarks/results"]
 pythonVersion = "3.11"
 # the whole package is checked in strict mode; the benchmark harness is not part of it and stays at the standard level

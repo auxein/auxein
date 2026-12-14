@@ -1,0 +1,21 @@
+name: Check release
+
+# The tag, the version in pyproject.toml, the changelog and the built wheel must agree: on every pushed version tag, because the
+# package is also installed straight from tags, and at the start of the release workflow, so that a bad release is never built.
+on:
+  push:
+    tags: ["v*"]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --no-project --python 3.12 python scripts/check_release.py "$TAG"
+        env:
+          TAG: ${{ github.ref_name }}
