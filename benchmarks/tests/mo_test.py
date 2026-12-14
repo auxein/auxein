@@ -1,6 +1,7 @@
 """The multi-objective part of the harness: problems and their fronts, the counting objective, adapters, configs, runner, report."""
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +20,7 @@ from benchmarks.mo_runner import build_mo_tasks, run_mo_benchmark
 from benchmarks.runner import read_jsonl
 
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
-NAMES = ["zdt1", "zdt2", "zdt3", "dtlz2"]
+NAMES = ["zdt1", "zdt2", "zdt3", "dtlz2", "dtlz2-4", "dtlz2-5"]
 
 
 # --- the problems ---
@@ -28,7 +29,7 @@ NAMES = ["zdt1", "zdt2", "zdt3", "dtlz2"]
 @pytest.mark.parametrize("name", NAMES)
 def test_the_problems_agree_with_pymoos_implementations(name: str):
     problem = make_mo_problem(name)
-    reference = get_problem(name, n_var=problem.dim, n_obj=problem.n_obj) if name == "dtlz2" else get_problem(name)
+    reference = get_problem("dtlz2", n_var=problem.dim, n_obj=problem.n_obj) if name.startswith("dtlz2") else get_problem(name)
     x = np.random.default_rng(1).random((50, problem.dim))
     expected: np.ndarray = np.asarray(reference.evaluate(x))
     got = np.stack([problem.evaluate(row) for row in x])
@@ -52,8 +53,32 @@ def test_the_known_front_is_on_the_problem_and_nothing_dominates_it(name: str):
             on_front = problem.evaluate(x)
             assert np.min(np.linalg.norm(front - on_front, axis=1)) < 0.01 or name == "zdt3"
     else:
-        point = problem.evaluate(np.array([0.3, 0.6, *([0.5] * 10)]))
+        point = problem.evaluate(np.array([0.3, 0.6, 0.2, 0.7][: problem.n_obj - 1] + [0.5] * 10))
         assert abs(float(np.sum(point**2)) - 1.0) < 1e-12  # on the unit sphere
+        np.testing.assert_allclose(np.linalg.norm(front, axis=1), 1.0, rtol=1e-12)
+        assert (front >= 0).all()
+
+
+def test_dtlz2_with_three_objectives_is_the_one_of_the_committed_reports():
+    """To the last bit: the general form must not change results that are already published."""
+    problem = make_mo_problem("dtlz2")
+    for x in np.random.default_rng(6).random((200, 12)):
+        g = float(np.sum((x[2:] - 0.5) ** 2))
+        a, b = x[0] * math.pi / 2.0, x[1] * math.pi / 2.0
+        expected = [(1.0 + g) * math.cos(a) * math.cos(b), (1.0 + g) * math.cos(a) * math.sin(b), (1.0 + g) * math.sin(a)]
+        assert problem.evaluate(x).tolist() == expected
+
+
+@pytest.mark.parametrize("name", ["dtlz2-4", "dtlz2-5"])
+def test_the_hypervolume_of_a_front_with_many_objectives_is_exact(name: str):
+    """Against a Monte Carlo estimate of what the front dominates in the box, and above any sample of the front."""
+    problem = make_mo_problem(name)
+    exact = problem.front_hypervolume()
+    points = np.random.default_rng(8).random((400_000, problem.n_obj)) * 1.1
+    estimate = 1.1**problem.n_obj * float(np.mean((points**2).sum(axis=1) >= 1.0))
+    assert exact == pytest.approx(estimate, rel=3e-3)
+    sampled = HV(ref_point=problem.reference_point)(problem.pareto_front())
+    assert sampled is not None and 0.85 * exact < float(sampled) < exact
 
 
 def test_the_reference_points_are_one_tenth_beyond_the_nadir_of_the_true_front():
@@ -61,6 +86,8 @@ def test_the_reference_points_are_one_tenth_beyond_the_nadir_of_the_true_front()
     np.testing.assert_allclose(make_mo_problem("zdt2").reference_point, [1.1, 1.1])
     np.testing.assert_allclose(make_mo_problem("zdt3").reference_point, [1.1 * 0.8518328654, 1.1], rtol=1e-6)
     np.testing.assert_allclose(make_mo_problem("dtlz2").reference_point, [1.1, 1.1, 1.1])
+    for n_obj in (4, 5):
+        np.testing.assert_allclose(make_mo_problem(f"dtlz2-{n_obj}").reference_point, [1.1] * n_obj)
     assert sorted(MO_PROBLEMS) == sorted(NAMES)
     with pytest.raises(ValueError, match="unknown multi-objective problem"):
         make_mo_problem("zdt9")
@@ -124,14 +151,31 @@ def test_the_adapters_spend_exactly_the_budget_and_are_deterministic(adapter: st
     assert not np.array_equal(first.front, other.front) or len(first.front) != len(other.front)
 
 
-def test_nsga2_and_its_reference_beat_random_search_even_at_a_small_budget():
+@pytest.mark.parametrize(("name", "factor"), [("dtlz2", 1.5), ("dtlz2-4", 1.25), ("dtlz2-5", 1.25)])
+def test_nsga2_and_its_reference_beat_random_search_even_at_a_small_budget(name: str, factor: float):
+    """The margin is smaller with more objectives: most of a population is then non-dominated, so the fronts select less."""
     results: dict[str, float] = {}
     for adapter in ("mo_random_search", "auxein_nsga2", "pymoo_nsga2"):
-        problem = make_mo_problem("dtlz2")
+        problem = make_mo_problem(name)
         objective = MOCountingObjective(problem, 3000)
         load_adapter(adapter)(objective, problem.dim, 0, {})  # type: ignore[arg-type]
         results[adapter] = objective.final_hypervolume
-    assert results["auxein_nsga2"] > 1.5 * results["mo_random_search"] and results["pymoo_nsga2"] > 1.5 * results["mo_random_search"]
+    assert min(results["auxein_nsga2"], results["pymoo_nsga2"]) > factor * results["mo_random_search"]
+
+
+def test_pymoo_can_have_the_unbounded_crossover_and_stays_in_the_bounds():
+    fronts = []
+    for params in ({}, {"bounded_sbx": False}):
+        problem = make_mo_problem("zdt1")  # its optimum is on the bounds
+        objective = MOCountingObjective(problem, 1000)
+        points: list[np.ndarray] = []
+        evaluate = problem.evaluate
+        problem.evaluate = lambda x, evaluate=evaluate, points=points: (points.append(x), evaluate(x))[1]  # type: ignore[method-assign]
+        load_adapter("pymoo_nsga2")(objective, problem.dim, 0, params)  # type: ignore[arg-type]
+        seen = np.stack(points)
+        assert len(seen) == 1000 and seen.min() >= 0.0 and seen.max() <= 1.0
+        fronts.append(objective.front)
+    assert not np.array_equal(fronts[0], fronts[1])
 
 
 def test_the_auxein_adapter_runs_on_torch_too():
@@ -152,14 +196,24 @@ def test_the_shipped_multi_objective_configs_are_valid():
         ("zdt2", 25000),
         ("zdt3", 25000),
         ("dtlz2", 30000),
+        ("dtlz2-4", 30000),
+        ("dtlz2-5", 30000),
     ]
     assert [a.name for a in full.algorithms] == ["auxein-nsga2", "pymoo-nsga2", "random-search"]
     assert full.raw["report"] == {"references": ["auxein-nsga2"]}
     assert quick.runs == 2 and all(p.budget == 2000 for p in quick.problems)
     # identical parameters for the two NSGA-IIs: that is what makes the comparison fair
     assert full.algorithm("auxein-nsga2").params == full.algorithm("pymoo-nsga2").params
-    assert len(build_mo_tasks(full)) == 25 * 4 * 3
+    assert len(build_mo_tasks(full)) == 25 * 6 * 3
     assert config_kind(CONFIGS / "mo-full.toml") == KIND and config_kind(CONFIGS / "full.toml") == "single-objective"
+
+
+def test_the_sbx_config_differs_from_the_full_one_in_the_crossover_alone():
+    full, sbx = load_mo_config(CONFIGS / "mo-full.toml"), load_mo_config(CONFIGS / "mo-sbx.toml")
+    assert sbx.runs == full.runs and set(sbx.problems) <= set(full.problems)
+    for name in ("auxein-nsga2", "pymoo-nsga2"):
+        assert sbx.algorithm(name) == full.algorithm(name)
+    assert sbx.algorithm("pymoo-nsga2-unbounded-sbx").params == {**full.algorithm("pymoo-nsga2").params, "bounded_sbx": False}
 
 
 def test_config_validation():
@@ -190,7 +244,7 @@ def tiny_config(runs: int = 2) -> MOConfig:
             "base_seed": 5,
             "runs": runs,
             "report": {"references": ["auxein-nsga2"]},
-            "problems": [{"name": "zdt1", "budget": 500}, {"name": "dtlz2", "budget": 500}],
+            "problems": [{"name": "zdt1", "budget": 500}, {"name": "dtlz2", "budget": 500}, {"name": "dtlz2-4", "budget": 500}],
             "algorithms": [
                 {"name": "auxein-nsga2", "adapter": "auxein_nsga2", "params": {"population_size": 20, "offspring_size": 20}},
                 {"name": "pymoo-nsga2", "adapter": "pymoo_nsga2", "params": {"population_size": 20, "offspring_size": 20}},
@@ -207,7 +261,7 @@ def tiny_results(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def test_a_run_writes_the_records_and_the_metadata(tiny_results: Path):
     runs = read_jsonl(tiny_results / "runs.jsonl")
-    assert len(runs) == 2 * 3 * 2 and [r["task"] for r in runs] == list(range(12))
+    assert len(runs) == 3 * 3 * 2 and [r["task"] for r in runs] == list(range(18))
     record = runs[0]
     fields = ["algorithm", "problem", "seed", "budget", "evals", "final_hv", "final_igd_plus"]
     fields += ["trace_hv", "trace_igd_plus", "front", "n_front"]
@@ -239,7 +293,7 @@ def test_the_report_has_every_section_and_its_plots(tiny_results: Path):
         "## 6. Methodology",
     ):
         assert heading in text
-    for problem in ("zdt1", "dtlz2"):
+    for problem in ("zdt1", "dtlz2", "dtlz2-4"):
         assert (tiny_results / f"hypervolume-{problem}.png").stat().st_size > 1000 and (
             tiny_results / f"fronts-{problem}.png"
         ).stat().st_size > 1000
@@ -252,7 +306,7 @@ def test_the_report_decides_the_acceptance_criteria_from_enough_runs(tmp_path: P
     text = build_mo_report(results).read_text()
     acceptance = text.split("## 5. Acceptance", 1)[1].split("## 6. Methodology", 1)[0]
     assert "PASS: dtlz2: `auxein-nsga2` is significantly better than random search" in acceptance
-    assert "not assessed" not in acceptance and acceptance.count("- PASS") + acceptance.count("- FAIL") == 4  # every criterion is judged
+    assert "not assessed" not in acceptance and acceptance.count("- PASS") + acceptance.count("- FAIL") == 6  # every criterion is judged
     # at 500 evaluations nothing of ZDT1 is inside the reference point yet, so there the honest reading is a FAIL
     assert "FAIL: zdt1" in acceptance
 

@@ -1,0 +1,52 @@
+# Where the difference between Auxein's NSGA-II and pymoo's comes from with many objectives: pymoo's with its own (bounded) simulated
+# binary crossover and with the unbounded form that Auxein has. Everything else is as in mo-full.toml.
+kind = "multi-objective"
+name = "mo-sbx"
+base_seed = 0
+runs = 25
+
+[report]
+references = ["auxein-nsga2"]
+
+[[problems]]
+name = "dtlz2"
+budget = 30000
+
+[[problems]]
+name = "dtlz2-4"
+budget = 30000
+
+[[problems]]
+name = "dtlz2-5"
+budget = 30000
+
+[[algorithms]]
+name = "auxein-nsga2"
+adapter = "auxein_nsga2"
+[algorithms.params]
+population_size = 100
+offspring_size = 100
+crossover_probability = 0.9
+sbx_eta = 15
+mutation_eta = 20
+
+[[algorithms]]
+name = "pymoo-nsga2"
+adapter = "pymoo_nsga2"
+[algorithms.params]
+population_size = 100
+offspring_size = 100
+crossover_probability = 0.9
+sbx_eta = 15
+mutation_eta = 20
+
+[[algorithms]]
+name = "pymoo-nsga2-unbounded-sbx"
+adapter = "pymoo_nsga2"
+[algorithms.params]
+population_size = 100
+offspring_size = 100
+crossover_probability = 0.9
+sbx_eta = 15
+mutation_eta = 20
+bounded_sbx = false

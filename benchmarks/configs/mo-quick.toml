@@ -19,6 +19,14 @@ budget = 2000
 name = "dtlz2"
 budget = 2000
 
+[[problems]]
+name = "dtlz2-4"
+budget = 2000
+
+[[problems]]
+name = "dtlz2-5"
+budget = 2000
+
 [[algorithms]]
 name = "auxein-nsga2"
 adapter = "auxein_nsga2"

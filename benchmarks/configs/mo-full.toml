@@ -1,4 +1,5 @@
-# The full multi-objective benchmark: NSGA-II (Auxein) against pymoo's NSGA-II and random search, on ZDT1, ZDT2, ZDT3 and DTLZ2.
+# The full multi-objective benchmark: NSGA-II (Auxein) against pymoo's NSGA-II and random search, on ZDT1, ZDT2, ZDT3 and
+# DTLZ2 with three, four and five objectives.
 kind = "multi-objective"
 name = "mo-full"
 base_seed = 0
@@ -7,7 +8,8 @@ runs = 25
 [report]
 references = ["auxein-nsga2"]
 
-# 25,000 evaluations for the two-objective ZDT problems (250 generations of 100), 30,000 for DTLZ2 (three objectives, 300 generations)
+# 25,000 evaluations for the two-objective ZDT problems (250 generations of 100), 30,000 for DTLZ2 (300 generations),
+# the same whatever the number of objectives
 [[problems]]
 name = "zdt1"
 budget = 25000
@@ -22,6 +24,14 @@ budget = 25000
 
 [[problems]]
 name = "dtlz2"
+budget = 30000
+
+[[problems]]
+name = "dtlz2-4"
+budget = 30000
+
+[[problems]]
+name = "dtlz2-5"
 budget = 30000
 
 [[algorithms]]

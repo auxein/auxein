@@ -87,7 +87,7 @@ IDS = ["plain", "ties", "constraints", "failures", "all", "degenerate"]
 
 
 @pytest.mark.parametrize("case", CASES, ids=IDS)
-@pytest.mark.parametrize("k", [1, 2, 3])
+@pytest.mark.parametrize("k", [1, 2, 3, 4, 5])
 def test_ranks_and_crowding_match_the_brute_force_references(backend: Backend, case: dict[str, bool], k: int):
     rng = np.random.default_rng(100 + k)
     for n in (1, 2, 3, 7, 16, 30):
@@ -156,6 +156,58 @@ def test_the_crowded_order_is_a_total_order_by_front_then_crowding_then_id(backe
     assert sorted(o.tolist()) == list(range(24))
     keys = [(r[i], -d[i], ids[i]) for i in o]
     assert keys == sorted(keys)
+
+
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+@pytest.mark.parametrize("k", [4, 5])
+def test_the_crowded_order_with_many_objectives(backend: Backend, case: dict[str, bool], k: int):
+    """The whole order against the brute-force fronts: by front, then crowding, then id, with the failed members last."""
+    rng = np.random.default_rng(200 + k)
+    for n in (2, 9, 40):
+        values, violation = make_case(rng, n, k, **case)
+        ids = rng.permutation(n)
+        order, ranks, crowding = crowded_order(
+            backend.asarray(values), backend.asarray(violation), backend.asarray(ids.tolist(), dtype=backend.int_dtype), backend
+        )
+        o, d = backend.to_numpy(order).tolist(), backend.to_numpy(crowding).astype(np.float64)
+        expected = reference_ranks(values, violation)
+        assert backend.to_numpy(ranks).tolist() == expected and sorted(o) == list(range(n))
+        keys = [(expected[i], -d[i], ids[i]) for i in o]
+        assert keys == sorted(keys)
+        failed = np.isinf(violation)
+        assert failed[o].tolist() == sorted(failed[o].tolist())
+
+
+@pytest.mark.parametrize("k", [4, 5])
+def test_every_objective_counts_in_the_domination(backend: Backend, k: int):
+    """Being worse in one objective, whichever it is, is enough not to dominate; being better in one is enough to dominate."""
+    base = np.ones(k)
+    for m in range(k):
+        better = base.copy()
+        better[m] = 0.5
+        mixed = np.full(k, 0.5)
+        mixed[m] = 2.0
+        values = np.stack([base, better, mixed, np.full(k, 0.1), np.full(k, np.nan)])
+        violation = np.array([0.0, 0.0, 0.0, 2.0, INF])
+        matrix = backend.to_numpy(dominance_matrix(backend.asarray(values), backend.asarray(violation), backend))
+        assert matrix[1, 0] and not matrix[0, 1]
+        assert not matrix[2, 0] and not matrix[0, 2] and not matrix[2, 1] and not matrix[1, 2]
+        assert matrix[:3, 3].all() and not matrix[3, :3].any()  # infeasible: better in all the objectives, and dominated by all
+        assert matrix[:4, 4].all() and not matrix[4].any()
+
+
+@pytest.mark.parametrize("k", [4, 5])
+def test_the_crowding_distance_sums_over_every_objective_with_a_range(backend: Backend, k: int):
+    """Three members on a line: the neighbours of the middle one are the extremes, so every objective gives it 1, and an objective
+    without a range gives nothing."""
+    values = np.array([[0.0] * (k - 1) + [2.0], [0.5] * (k - 1) + [1.0], [1.0] * (k - 1) + [0.0]])
+    zero = backend.asarray(np.zeros(3))
+    ranks = nondominated_ranks(backend.asarray(values), zero, backend)
+    assert backend.to_numpy(ranks).tolist() == [0, 0, 0]
+    assert backend.to_numpy(crowding_distance(backend.asarray(values), zero, ranks, backend)).tolist() == [INF, float(k), INF]
+    values[:, 1] = 7.0  # the stable sort keeps the middle member in the middle, with a gap of zero
+    ranks = nondominated_ranks(backend.asarray(values), zero, backend)
+    assert backend.to_numpy(crowding_distance(backend.asarray(values), zero, ranks, backend)).tolist() == [INF, float(k - 1), INF]
 
 
 def test_the_extremes_of_each_front_are_kept_first(backend: Backend):
