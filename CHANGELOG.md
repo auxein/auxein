@@ -40,6 +40,9 @@
   stopped a resume. It is now its name (`absolute`) with both. A run recorded with one on numpy 1.26 cannot be resumed with this version.
 - The CI job for the lowest versions of the dependencies tested the newest ones, because `uv run` had installed them again. It
   now tests the lowest, and the whole suite passes with them.
+- **A release whose tag, `pyproject.toml`, changelog and built wheel do not agree on the version is never published** (#55):
+  `scripts/check_release.py` checks them, by hand before tagging, in CI on every pushed tag `v*`, and at the start of the release
+  workflow. The tag `v0.3.1` was made on a commit whose version was still 0.3.0.
 
 ## 0.3.3 (2026-10-17)
 
