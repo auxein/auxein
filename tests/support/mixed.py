@@ -51,7 +51,10 @@ def evaluate(X: Array, backend: Backend) -> BatchResult:
     bits = xp.astype(xp.stack([columns["b0"], columns["b1"], columns["b2"]], axis=1), backend.dtype)
     t = targets(xp, columns["mode"], bits, backend.dtype)
     real = xp.stack([columns["x0"], columns["x1"], columns["x2"]], axis=1)
-    real_error = (real[:, 0] - t[:, 0]) ** 2 + (real[:, 1] - t[:, 1]) ** 2 + (xp.log(real[:, 2]) - xp.log(t[:, 2])) ** 2
+    # The logarithms are of contiguous copies, not of columns: numpy before 2.1 chooses between two implementations of `log` on x86 with
+    # AVX-512, which differ in the last bit, by where the output happens to be in memory next to a column (design doc §8).
+    scale, target_scale = xp.asarray(real[:, 2], copy=True), xp.asarray(t[:, 2], copy=True)
+    real_error = (real[:, 0] - t[:, 0]) ** 2 + (real[:, 1] - t[:, 1]) ** 2 + (xp.log(scale) - xp.log(target_scale)) ** 2
     wrong_bits = xp.sum(xp.abs(bits - xp.asarray(BEST["bits"], dtype=backend.dtype, device=backend.device)), axis=1)
     penalty = (
         0.5 * xp.abs(xp.astype(columns["k"], backend.dtype) - BEST["k"])
